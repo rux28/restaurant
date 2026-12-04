@@ -1,111 +1,136 @@
+/*
+ * App palette, taken from the lobster logo (#FFC61B gold, #FEE187 pale gold)
+ * with warm neutral tones around it. Bootstrap reads these variables, so
+ * bg="primary", variant="dark", text-muted etc. all pick up the palette.
+ */
 :root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
+  /* Palette */
+  --rest-gold: #ffc61b;
+  --rest-gold-dark: #e6ad00;
+  --rest-gold-light: #fee187;
+  --rest-gold-pale: #fff6d9;
+  --rest-cream: #faf7f0;
+  --rest-sand: #efe8da;
+  --rest-stone: #d9d0bf;
+  --rest-taupe: #8c8174;
+  --rest-espresso: #2b2622;
+  --rest-espresso-soft: #4a423b;
 
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, monospace;
+  /* Bootstrap theme colors */
+  --bs-primary: var(--rest-gold);
+  --bs-primary-rgb: 255, 198, 27;
+  --bs-secondary: var(--rest-taupe);
+  --bs-secondary-rgb: 140, 129, 116;
+  --bs-light: var(--rest-sand);
+  --bs-light-rgb: 239, 232, 218;
+  --bs-dark: var(--rest-espresso);
+  --bs-dark-rgb: 43, 38, 34;
 
-  font: 18px/145% var(--sans);
-  letter-spacing: 0.18px;
-  color-scheme: light dark;
-  color: var(--text);
-  background: var(--bg);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  /* Page and text */
+  --bs-body-bg: var(--rest-cream);
+  --bs-body-bg-rgb: 250, 247, 240;
+  --bs-body-color: var(--rest-espresso);
+  --bs-body-color-rgb: 43, 38, 34;
+  --bs-secondary-color: rgba(43, 38, 34, 0.65);
+  --bs-emphasis-color: var(--rest-espresso);
+  --bs-border-color: var(--rest-stone);
 
-  @media (max-width: 1024px) {
-    font-size: 16px;
-  }
+  /* Gold is too light for text on cream, so links use a dark brown-gold */
+  --bs-link-color: #8a6400;
+  --bs-link-color-rgb: 138, 100, 0;
+  --bs-link-hover-color: #5f4500;
+  --bs-link-hover-color-rgb: 95, 69, 0;
+
+  --bs-focus-ring-color: rgba(255, 198, 27, 0.35);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-  }
-
-  #social .button-icon {
-    filter: invert(1) brightness(2);
-  }
+/* Cards sit on white so they stand out from the cream page */
+.card {
+  --bs-card-bg: #fff;
+  --bs-card-border-color: var(--rest-sand);
 }
 
-body {
-  margin: 0;
+/* Gold buttons get dark text: white on gold is hard to read */
+.btn-primary {
+  --bs-btn-color: var(--rest-espresso);
+  --bs-btn-bg: var(--rest-gold);
+  --bs-btn-border-color: var(--rest-gold);
+  --bs-btn-hover-color: var(--rest-espresso);
+  --bs-btn-hover-bg: var(--rest-gold-dark);
+  --bs-btn-hover-border-color: var(--rest-gold-dark);
+  --bs-btn-focus-shadow-rgb: 255, 198, 27;
+  --bs-btn-active-color: var(--rest-espresso);
+  --bs-btn-active-bg: var(--rest-gold-dark);
+  --bs-btn-active-border-color: var(--rest-gold-dark);
+  --bs-btn-disabled-color: var(--rest-espresso);
+  --bs-btn-disabled-bg: var(--rest-gold-light);
+  --bs-btn-disabled-border-color: var(--rest-gold-light);
 }
 
-#root {
-  width: 1126px;
-  max-width: 100%;
-  margin: 0 auto;
-  text-align: center;
-  border-inline: 1px solid var(--border);
-  min-height: 100svh;
+.btn-outline-dark {
+  --bs-btn-color: var(--rest-espresso);
+  --bs-btn-border-color: var(--rest-stone);
+  --bs-btn-hover-color: var(--rest-espresso);
+  --bs-btn-hover-bg: var(--rest-gold-pale);
+  --bs-btn-hover-border-color: var(--rest-gold);
+  --bs-btn-focus-shadow-rgb: 255, 198, 27;
+  --bs-btn-active-color: var(--rest-espresso);
+  --bs-btn-active-bg: var(--rest-gold-light);
+  --bs-btn-active-border-color: var(--rest-gold);
+  --bs-btn-disabled-color: var(--rest-taupe);
+  --bs-btn-disabled-border-color: var(--rest-stone);
+}
+
+.btn-outline-light {
+  --bs-btn-color: var(--rest-cream);
+  --bs-btn-border-color: rgba(250, 247, 240, 0.5);
+  --bs-btn-hover-color: var(--rest-espresso);
+  --bs-btn-hover-bg: var(--rest-gold);
+  --bs-btn-hover-border-color: var(--rest-gold);
+  --bs-btn-active-color: var(--rest-espresso);
+  --bs-btn-active-bg: var(--rest-gold-dark);
+  --bs-btn-active-border-color: var(--rest-gold-dark);
+}
+
+/* Inputs: gold focus instead of Bootstrap blue */
+.form-control,
+.form-select {
+  background-color: #fff;
+}
+
+.form-control:focus,
+.form-select:focus,
+.form-check-input:focus {
+  background-color: #fff;
+  border-color: var(--rest-gold);
+  box-shadow: 0 0 0 0.25rem rgba(255, 198, 27, 0.3);
+}
+
+.form-check-input:checked {
+  background-color: var(--rest-gold);
+  border-color: var(--rest-gold);
+}
+
+/* Navbar */
+.navbar.bg-dark {
+  border-bottom: 3px solid var(--rest-gold);
+}
+
+.navbar-brand {
   display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
 }
 
-h1,
-h2 {
-  font-family: var(--heading);
-  font-weight: 500;
-  color: var(--text-h);
+/* Logo */
+.brand-logo {
+  width: 64px;
+  height: 64px;
 }
 
-h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
-  @media (max-width: 1024px) {
-    font-size: 36px;
-    margin: 20px 0;
-  }
-}
-h2 {
-  font-size: 24px;
-  line-height: 118%;
-  letter-spacing: -0.24px;
-  margin: 0 0 8px;
-  @media (max-width: 1024px) {
-    font-size: 20px;
-  }
-}
-p {
-  margin: 0;
-}
-
-code,
-.counter {
-  font-family: var(--mono);
-  display: inline-flex;
-  border-radius: 4px;
-  color: var(--text-h);
-}
-
-code {
-  font-size: 15px;
-  line-height: 135%;
-  padding: 4px 8px;
-  background: var(--code-bg);
+.brand-logo-sm {
+  width: 28px;
+  height: 28px;
 }
