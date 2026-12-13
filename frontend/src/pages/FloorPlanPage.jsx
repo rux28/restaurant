@@ -181,13 +181,21 @@ function TableTile({ table, mine, busy, onClaim, onRelease }) {
                         {table.claimedByName}
                     </div>
                 )}
+                {table.reservationTime && (
+                    <div
+                        className="small text-truncate"
+                        title={`Booked by ${table.reservationGuestName} for ${table.reservationPartySize}`}
+                    >
+                        Booked {table.reservationTime} · {table.reservationPartySize} ppl
+                    </div>
+                )}
                 <div className="mt-auto">
                     {mine ? (
                         <Button size="sm" variant="outline-dark" className="w-100" onClick={onRelease} disabled={busy}>
                             {busy && <Spinner size="sm" animation="border" className="me-1" />}
                             Release
                         </Button>
-                    ) : table.status === 'FREE' ? (
+                    ) : table.status === 'FREE' || table.status === 'RESERVED' ? (
                         <Button size="sm" variant="primary" className="w-100" onClick={onClaim} disabled={busy}>
                             {busy && <Spinner size="sm" animation="border" className="me-1" />}
                             Claim

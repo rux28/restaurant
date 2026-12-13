@@ -266,6 +266,11 @@ export default function TablesManagementPage() {
                                                         {table.claimedByName && (
                                                             <span className="small text-muted ms-2">by {table.claimedByName}</span>
                                                         )}
+                                                        {table.reservationTime && (
+                                                            <span className="small text-muted ms-2">
+                                                                booked {table.reservationTime} for {table.reservationPartySize}
+                                                            </span>
+                                                        )}
                                                     </td>
                                                     <td className="text-end text-nowrap">
                                                         {table.claimedById && (

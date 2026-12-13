@@ -30,4 +30,11 @@ public class TableDto {
     private String claimedByName;
 
     private Instant claimedAt;
+
+    // Set when a confirmed reservation holds the table now or within the next 30 minutes
+    private String reservationTime;
+
+    private Integer reservationPartySize;
+
+    private String reservationGuestName;
 }

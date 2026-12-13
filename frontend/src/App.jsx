@@ -7,6 +7,8 @@ import MenuManagementPage from "./pages/MenuManagementPage.jsx";
 import MenuPage from "./pages/MenuPage.jsx";
 import TablesManagementPage from "./pages/TablesManagementPage.jsx";
 import FloorPlanPage from "./pages/FloorPlanPage.jsx";
+import ReservationsPage from "./pages/ReservationsPage.jsx";
+import StaffReservationsPage from "./pages/StaffReservationsPage.jsx";
 
 function App() {
   return (
@@ -16,6 +18,7 @@ function App() {
 
         <Route element={<ProtectedRoute />}>
           <Route path="/" element={<HomePage />} />
+          <Route path="/reservations" element={<ReservationsPage />} />
         </Route>
 
         <Route element={<ProtectedRoute roles={['MANAGER']} />}>
@@ -26,6 +29,7 @@ function App() {
 
         <Route element={<ProtectedRoute roles={['WAITER', 'MANAGER']} />}>
           <Route path="/waiter/tables" element={<FloorPlanPage />} />
+          <Route path="/waiter/reservations" element={<StaffReservationsPage />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

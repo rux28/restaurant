@@ -8,10 +8,12 @@ import org.springframework.web.bind.annotation.*;
 import ro.upt.ssd.restaurant.dto.TableDto;
 import ro.upt.ssd.restaurant.dto.TableRequest;
 import ro.upt.ssd.restaurant.entity.RestaurantTable;
+import ro.upt.ssd.restaurant.entity.Reservation;
 import ro.upt.ssd.restaurant.mapper.TableMapper;
 import ro.upt.ssd.restaurant.service.TableService;
 
 import java.util.List;
+import java.util.Map;
 
 // Table management. Only managers get here: SecurityConfig restricts /api/manager/** to ROLE_MANAGER
 @RestController
@@ -22,7 +24,10 @@ public class TableController {
 
     @GetMapping
     public ResponseEntity<?> getAllTables() {
-        List<TableDto> tables = tableService.getAllTables().stream().map(TableMapper.mapTableToDto).toList();
+        Map<Long, Reservation> reservations = tableService.getCurrentReservations();
+        List<TableDto> tables = tableService.getAllTables().stream()
+                .map(table -> TableMapper.mapTableToDto(table, reservations.get(table.getId())))
+                .toList();
         return ResponseEntity.ok(tables);
     }
 
@@ -35,7 +40,7 @@ public class TableController {
     @PutMapping("/{id}")
     public ResponseEntity<?> updateTable(@PathVariable Long id, @Validated @RequestBody TableRequest request) {
         RestaurantTable updated = tableService.updateTable(id, request);
-        return ResponseEntity.ok(TableMapper.mapTableToDto.apply(updated));
+        return ResponseEntity.ok(toDto(updated));
     }
 
     @DeleteMapping("/{id}")
@@ -46,6 +51,10 @@ public class TableController {
 
     @PostMapping("/{id}/release")
     public ResponseEntity<?> forceRelease(@PathVariable Long id) {
-        return ResponseEntity.ok(TableMapper.mapTableToDto.apply(tableService.forceRelease(id)));
+        return ResponseEntity.ok(toDto(tableService.forceRelease(id)));
+    }
+
+    private TableDto toDto(RestaurantTable table) {
+        return TableMapper.mapTableToDto(table, tableService.getCurrentReservations().get(table.getId()));
     }
 }

@@ -28,10 +28,20 @@ export default function AppNavbar() {
                     <Nav.Link as={NavLink} to="/menu">
                         Menu
                     </Nav.Link>
-                    {isFloorStaff && (
-                        <Nav.Link as={NavLink} to="/waiter/tables">
-                            Floor plan
+                    {profile && !isFloorStaff && (
+                        <Nav.Link as={NavLink} to="/reservations">
+                            Reservations
                         </Nav.Link>
+                    )}
+                    {isFloorStaff && (
+                        <>
+                            <Nav.Link as={NavLink} to="/waiter/tables">
+                                Floor plan
+                            </Nav.Link>
+                            <Nav.Link as={NavLink} to="/waiter/reservations">
+                                Bookings
+                            </Nav.Link>
+                        </>
                     )}
                     {isManager && (
                         <>

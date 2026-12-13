@@ -5,11 +5,14 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import ro.upt.ssd.restaurant.dto.TableDto;
+import ro.upt.ssd.restaurant.entity.Reservation;
+import ro.upt.ssd.restaurant.entity.RestaurantTable;
 import ro.upt.ssd.restaurant.mapper.TableMapper;
 import ro.upt.ssd.restaurant.security.AuthUser;
 import ro.upt.ssd.restaurant.service.TableService;
 
 import java.util.List;
+import java.util.Map;
 
 // UC-4 Claim tables on the floor plan. SecurityConfig lets waiters and managers into /api/waiter/**
 @RestController
@@ -20,17 +23,24 @@ public class FloorPlanController {
 
     @GetMapping
     public ResponseEntity<?> getFloorPlan() {
-        List<TableDto> tables = tableService.getAllTables().stream().map(TableMapper.mapTableToDto).toList();
+        Map<Long, Reservation> reservations = tableService.getCurrentReservations();
+        List<TableDto> tables = tableService.getAllTables().stream()
+                .map(table -> TableMapper.mapTableToDto(table, reservations.get(table.getId())))
+                .toList();
         return ResponseEntity.ok(tables);
     }
 
     @PostMapping("/{id}/claim")
     public ResponseEntity<?> claim(@AuthenticationPrincipal AuthUser waiter, @PathVariable Long id) {
-        return ResponseEntity.ok(TableMapper.mapTableToDto.apply(tableService.claimTable(waiter.id(), id)));
+        return ResponseEntity.ok(toDto(tableService.claimTable(waiter.id(), id)));
     }
 
     @PostMapping("/{id}/release")
     public ResponseEntity<?> release(@AuthenticationPrincipal AuthUser waiter, @PathVariable Long id) {
-        return ResponseEntity.ok(TableMapper.mapTableToDto.apply(tableService.releaseTable(waiter.id(), id)));
+        return ResponseEntity.ok(toDto(tableService.releaseTable(waiter.id(), id)));
+    }
+
+    private TableDto toDto(RestaurantTable table) {
+        return TableMapper.mapTableToDto(table, tableService.getCurrentReservations().get(table.getId()));
     }
 }

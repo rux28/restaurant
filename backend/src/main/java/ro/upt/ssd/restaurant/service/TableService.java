@@ -1,12 +1,17 @@
 package ro.upt.ssd.restaurant.service;
 
 import ro.upt.ssd.restaurant.dto.TableRequest;
+import ro.upt.ssd.restaurant.entity.Reservation;
 import ro.upt.ssd.restaurant.entity.RestaurantTable;
 
 import java.util.List;
+import java.util.Map;
 
 public interface TableService {
     List<RestaurantTable> getAllTables();
+
+    // Table id -> the confirmed booking holding that table now or within the next 30 minutes
+    Map<Long, Reservation> getCurrentReservations();
 
     RestaurantTable createTable(TableRequest request);
 
