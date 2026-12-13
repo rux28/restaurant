@@ -9,7 +9,9 @@ import java.util.Optional;
 
 @Repository
 public interface MenuItemRepository extends JpaRepository<MenuItem, Long> {
-    List<MenuItem> findByArchivedFalseOrderByCategoryAscNameAsc();
+    List<MenuItem> findByArchivedFalse();
+
+    List<MenuItem> findByArchivedFalseAndAvailableTrue();
 
     Optional<MenuItem> findByIdAndArchivedFalse(Long id);
 

@@ -11,17 +11,28 @@ import ro.upt.ssd.restaurant.repository.MenuItemRepository;
 import ro.upt.ssd.restaurant.service.MenuService;
 
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 
 @Service
 public class MenuServiceImpl implements MenuService {
+    // Categories are stored as text, so the database would sort them alphabetically; sort by enum order instead
+    private static final Comparator<MenuItem> MENU_ORDER = Comparator
+            .comparing(MenuItem::getCategory)
+            .thenComparing(MenuItem::getName, String.CASE_INSENSITIVE_ORDER);
+
     @Autowired
     private MenuItemRepository menuItemRepository;
 
     @Override
     public List<MenuItem> getAllItems() {
-        return menuItemRepository.findByArchivedFalseOrderByCategoryAscNameAsc();
+        return sortForMenu(menuItemRepository.findByArchivedFalse());
+    }
+
+    @Override
+    public List<MenuItem> getVisibleItems() {
+        return sortForMenu(menuItemRepository.findByArchivedFalseAndAvailableTrue());
     }
 
     @Override
@@ -77,6 +88,10 @@ public class MenuServiceImpl implements MenuService {
         item.setAvailable(false);
         item.setUpdatedAt(Instant.now());
         menuItemRepository.save(item);
+    }
+
+    private List<MenuItem> sortForMenu(List<MenuItem> items) {
+        return items.stream().sorted(MENU_ORDER).toList();
     }
 
     private MenuItem getItem(Long id) {

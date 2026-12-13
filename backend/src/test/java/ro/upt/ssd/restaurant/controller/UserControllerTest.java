@@ -76,8 +76,8 @@ public class UserControllerTest {
 
     @Test
     void publicRoutes_needNoToken() throws Exception {
-        // No controller there yet, so 404 - the point is that it's not 401
-        mvc.perform(get("/api/public/menu")).andExpect(status().isNotFound());
+        // The public menu (PublicMenuController) must load without a token, not 401
+        mvc.perform(get("/api/public/menu")).andExpect(status().isOk());
     }
 
     @Test

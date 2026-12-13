@@ -8,6 +8,9 @@ import java.util.List;
 public interface MenuService {
     List<MenuItem> getAllItems();
 
+    // Items clients can see and order: not deleted and available
+    List<MenuItem> getVisibleItems();
+
     MenuItem createItem(MenuItemRequest request);
 
     MenuItem updateItem(Long id, MenuItemRequest request);
