@@ -13,6 +13,7 @@ import ro.upt.ssd.restaurant.service.TableService;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 // UC-4 Claim tables on the floor plan. SecurityConfig lets waiters and managers into /api/waiter/**
 @RestController
@@ -24,8 +25,9 @@ public class FloorPlanController {
     @GetMapping
     public ResponseEntity<?> getFloorPlan() {
         Map<Long, Reservation> reservations = tableService.getCurrentReservations();
+        Set<Long> occupied = tableService.getOccupiedTableIds();
         List<TableDto> tables = tableService.getAllTables().stream()
-                .map(table -> TableMapper.mapTableToDto(table, reservations.get(table.getId())))
+                .map(table -> TableMapper.mapTableToDto(table, reservations.get(table.getId()), occupied.contains(table.getId())))
                 .toList();
         return ResponseEntity.ok(tables);
     }
@@ -41,6 +43,7 @@ public class FloorPlanController {
     }
 
     private TableDto toDto(RestaurantTable table) {
-        return TableMapper.mapTableToDto(table, tableService.getCurrentReservations().get(table.getId()));
+        return TableMapper.mapTableToDto(table, tableService.getCurrentReservations().get(table.getId()),
+                tableService.getOccupiedTableIds().contains(table.getId()));
     }
 }

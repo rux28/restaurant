@@ -14,6 +14,7 @@ import ro.upt.ssd.restaurant.service.TableService;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 // Table management. Only managers get here: SecurityConfig restricts /api/manager/** to ROLE_MANAGER
 @RestController
@@ -25,8 +26,9 @@ public class TableController {
     @GetMapping
     public ResponseEntity<?> getAllTables() {
         Map<Long, Reservation> reservations = tableService.getCurrentReservations();
+        Set<Long> occupied = tableService.getOccupiedTableIds();
         List<TableDto> tables = tableService.getAllTables().stream()
-                .map(table -> TableMapper.mapTableToDto(table, reservations.get(table.getId())))
+                .map(table -> TableMapper.mapTableToDto(table, reservations.get(table.getId()), occupied.contains(table.getId())))
                 .toList();
         return ResponseEntity.ok(tables);
     }
@@ -55,6 +57,7 @@ public class TableController {
     }
 
     private TableDto toDto(RestaurantTable table) {
-        return TableMapper.mapTableToDto(table, tableService.getCurrentReservations().get(table.getId()));
+        return TableMapper.mapTableToDto(table, tableService.getCurrentReservations().get(table.getId()),
+                tableService.getOccupiedTableIds().contains(table.getId()));
     }
 }

@@ -9,6 +9,7 @@ import TablesManagementPage from "./pages/TablesManagementPage.jsx";
 import FloorPlanPage from "./pages/FloorPlanPage.jsx";
 import ReservationsPage from "./pages/ReservationsPage.jsx";
 import StaffReservationsPage from "./pages/StaffReservationsPage.jsx";
+import TableOrderPage from "./pages/TableOrderPage.jsx";
 
 function App() {
   return (
@@ -29,6 +30,7 @@ function App() {
 
         <Route element={<ProtectedRoute roles={['WAITER', 'MANAGER']} />}>
           <Route path="/waiter/tables" element={<FloorPlanPage />} />
+          <Route path="/waiter/tables/:tableId" element={<TableOrderPage />} />
           <Route path="/waiter/reservations" element={<StaffReservationsPage />} />
         </Route>
 

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Alert, Badge, Button, ButtonGroup, Card, Col, Container, Row, Spinner } from 'react-bootstrap'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 import { apiErrorMessage } from '../api/client'
 import { claimTable, getFloorPlan, releaseTable } from '../api/tables'
@@ -148,6 +149,7 @@ export default function FloorPlanPage() {
                                             busy={busyId === table.id}
                                             onClaim={() => runAction(table, claimTable)}
                                             onRelease={() => runAction(table, releaseTable)}
+                                            canViewOrders={profile.role === 'MANAGER'}
                                         />
                                     </Col>
                                 ))}
@@ -160,10 +162,11 @@ export default function FloorPlanPage() {
     )
 }
 
-function TableTile({ table, mine, busy, onClaim, onRelease }) {
+function TableTile({ table, mine, busy, canViewOrders, onClaim, onRelease }) {
     const badge = mine
         ? { bg: 'primary', text: 'dark', label: 'Yours' }
         : TABLE_STATUS_BADGES[table.status] ?? TABLE_STATUS_BADGES.FREE
+    const occupied = table.status === 'OCCUPIED'
 
     return (
         <Card className="h-100 text-center" border={mine ? 'primary' : undefined} style={mine ? { borderWidth: 2 } : undefined}>
@@ -175,6 +178,11 @@ function TableTile({ table, mine, busy, onClaim, onRelease }) {
                     <Badge bg={badge.bg} text={badge.text}>
                         {badge.label}
                     </Badge>
+                    {mine && occupied && (
+                        <Badge bg="danger" className="ms-1">
+                            Occupied
+                        </Badge>
+                    )}
                 </div>
                 {!mine && table.claimedByName && (
                     <div className="small text-muted text-truncate" title={table.claimedByName}>
@@ -189,18 +197,36 @@ function TableTile({ table, mine, busy, onClaim, onRelease }) {
                         Booked {table.reservationTime} · {table.reservationPartySize} ppl
                     </div>
                 )}
-                <div className="mt-auto">
-                    {mine ? (
-                        <Button size="sm" variant="outline-dark" className="w-100" onClick={onRelease} disabled={busy}>
+                <div className="mt-auto d-grid gap-1">
+                    {mine && (
+                        <Button as={Link} to={`/waiter/tables/${table.id}`} size="sm" variant="primary">
+                            {occupied ? 'Order' : 'Take order'}
+                        </Button>
+                    )}
+                    {mine && (
+                        <Button
+                            size="sm"
+                            variant="outline-dark"
+                            onClick={onRelease}
+                            disabled={busy || occupied}
+                            title={occupied ? 'Settle the bill before releasing the table' : undefined}
+                        >
                             {busy && <Spinner size="sm" animation="border" className="me-1" />}
                             Release
                         </Button>
-                    ) : table.status === 'FREE' || table.status === 'RESERVED' ? (
-                        <Button size="sm" variant="primary" className="w-100" onClick={onClaim} disabled={busy}>
+                    )}
+                    {/* An occupied table nobody serves (a manager released it) can be taken over */}
+                    {!mine && !table.claimedById && (
+                        <Button size="sm" variant="primary" onClick={onClaim} disabled={busy}>
                             {busy && <Spinner size="sm" animation="border" className="me-1" />}
                             Claim
                         </Button>
-                    ) : null}
+                    )}
+                    {!mine && canViewOrders && occupied && (
+                        <Button as={Link} to={`/waiter/tables/${table.id}`} size="sm" variant="outline-dark">
+                            View order
+                        </Button>
+                    )}
                 </div>
             </Card.Body>
         </Card>
