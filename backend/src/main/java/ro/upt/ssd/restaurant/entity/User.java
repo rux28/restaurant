@@ -11,11 +11,9 @@ import java.time.Instant;
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
-@ToString
 @Builder
-@EqualsAndHashCode
-@Entity(name = "USERS")
-@Table(name = "USERS", schema = "public")
+@Entity(name = "users")
+@Table(name = "users", schema = "public")
 public class User {
     @Id
     @Column(name = "ID")

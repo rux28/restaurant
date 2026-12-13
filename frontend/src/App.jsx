@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import ProtectedRoute from './components/ProtectedRoute'
 import LoginPage from './pages/LoginPage'
 import HomePage from './pages/HomePage'
+import StaffPage from "./pages/StaffPage.jsx";
 
 function App() {
   return (
@@ -12,10 +13,9 @@ function App() {
           <Route path="/" element={<HomePage />} />
         </Route>
 
-        {/* Role-only pages go in their own group, e.g.:
-      <Route element={<ProtectedRoute roles={['MANAGER']} />}>
-        <Route path="/manager/staff" element={<StaffPage />} />
-      </Route> */}
+        <Route element={<ProtectedRoute roles={['MANAGER']} />}>
+          <Route path="/manager/staff" element={<StaffPage />} />
+        </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

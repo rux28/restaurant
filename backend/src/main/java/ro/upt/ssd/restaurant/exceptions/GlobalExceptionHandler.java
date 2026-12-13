@@ -31,6 +31,18 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return new ResponseEntity<>(error, FORBIDDEN);
     }
 
+    @ExceptionHandler(ConflictException.class)
+    public ResponseEntity<?> handleConflictException(ConflictException conflictException) {
+        ErrorDetail error = new ErrorDetail(conflictException.getMessage());
+        return new ResponseEntity<>(error, CONFLICT);
+    }
+
+    @ExceptionHandler(InvalidOperationException.class)
+    public ResponseEntity<?> handleInvalidOperationException(InvalidOperationException invalidOperationException) {
+        ErrorDetail error = new ErrorDetail(invalidOperationException.getMessage());
+        return new ResponseEntity<>(error, BAD_REQUEST);
+    }
+
     @Override
     protected ResponseEntity<Object> handleMethodArgumentNotValid(
             MethodArgumentNotValidException ex,
