@@ -3,6 +3,7 @@ import ProtectedRoute from './components/ProtectedRoute'
 import LoginPage from './pages/LoginPage'
 import HomePage from './pages/HomePage'
 import StaffPage from "./pages/StaffPage.jsx";
+import MenuManagementPage from "./pages/MenuManagementPage.jsx";
 
 function App() {
   return (
@@ -15,6 +16,7 @@ function App() {
 
         <Route element={<ProtectedRoute roles={['MANAGER']} />}>
           <Route path="/manager/staff" element={<StaffPage />} />
+          <Route path="/manager/menu" element={<MenuManagementPage />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

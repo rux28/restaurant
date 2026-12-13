@@ -21,9 +21,14 @@ export default function AppNavbar() {
                         Home
                     </Nav.Link>
                     {isManager && (
-                        <Nav.Link as={NavLink} to="/manager/staff">
-                            Staff
-                        </Nav.Link>
+                        <>
+                            <Nav.Link as={NavLink} to="/manager/menu">
+                                Menu
+                            </Nav.Link>
+                            <Nav.Link as={NavLink} to="/manager/staff">
+                                Staff
+                            </Nav.Link>
+                        </>
                     )}
                 </Nav>
                 <div className="d-flex align-items-center gap-3">
