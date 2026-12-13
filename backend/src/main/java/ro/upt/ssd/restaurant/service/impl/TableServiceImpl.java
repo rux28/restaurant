@@ -1,0 +1,126 @@
+package ro.upt.ssd.restaurant.service.impl;
+
+import jakarta.persistence.EntityNotFoundException;
+import jakarta.transaction.Transactional;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import ro.upt.ssd.restaurant.dto.TableRequest;
+import ro.upt.ssd.restaurant.entity.RestaurantTable;
+import ro.upt.ssd.restaurant.entity.User;
+import ro.upt.ssd.restaurant.exceptions.ConflictException;
+import ro.upt.ssd.restaurant.mapper.TableMapper;
+import ro.upt.ssd.restaurant.repository.RestaurantTableRepository;
+import ro.upt.ssd.restaurant.repository.UserRepository;
+import ro.upt.ssd.restaurant.service.TableService;
+
+import java.time.Instant;
+import java.util.Comparator;
+import java.util.List;
+
+@Service
+public class TableServiceImpl implements TableService {
+    private static final Comparator<RestaurantTable> FLOOR_ORDER = Comparator
+            .comparing(RestaurantTable::getArea)
+            .thenComparing(RestaurantTable::getNumber);
+
+    @Autowired
+    private RestaurantTableRepository tableRepository;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Override
+    public List<RestaurantTable> getAllTables() {
+        return tableRepository.findByArchivedFalse().stream().sorted(FLOOR_ORDER).toList();
+    }
+
+    @Override
+    @Transactional
+    public RestaurantTable createTable(TableRequest request) {
+        if (tableRepository.existsByNumberAndArchivedFalse(request.getNumber())) {
+            throw new ConflictException("Table " + request.getNumber() + " already exists");
+        }
+        RestaurantTable table = RestaurantTable.builder()
+                .number(request.getNumber())
+                .seats(request.getSeats())
+                .area(request.getArea())
+                .archived(false)
+                .createdAt(Instant.now())
+                .build();
+        return tableRepository.save(table);
+    }
+
+    @Override
+    @Transactional
+    public RestaurantTable updateTable(Long id, TableRequest request) {
+        RestaurantTable table = getTable(id);
+        if (tableRepository.existsByNumberAndArchivedFalseAndIdNot(request.getNumber(), id)) {
+            throw new ConflictException("Table " + request.getNumber() + " already exists");
+        }
+        table.setNumber(request.getNumber());
+        table.setSeats(request.getSeats());
+        table.setArea(request.getArea());
+        return tableRepository.save(table);
+    }
+
+    @Override
+    @Transactional
+    public void deleteTable(Long id) {
+        RestaurantTable table = getTable(id);
+        if (table.getClaimedBy() != null) {
+            throw new ConflictException("Table " + table.getNumber() + " is claimed by "
+                    + TableMapper.displayName(table.getClaimedBy()) + ". Release it first.");
+        }
+        table.setArchived(true);
+        tableRepository.save(table);
+    }
+
+    @Override
+    @Transactional
+    public RestaurantTable claimTable(Long waiterId, Long tableId) {
+        RestaurantTable table = getTable(tableId);
+        User owner = table.getClaimedBy();
+        if (owner != null) {
+            if (owner.getId().equals(waiterId)) {
+                return table; // already theirs
+            }
+            throw new ConflictException("Table " + table.getNumber() + " is already claimed by "
+                    + TableMapper.displayName(owner));
+        }
+        table.setClaimedBy(userRepository.getReferenceById(waiterId));
+        table.setClaimedAt(Instant.now());
+        return tableRepository.saveAndFlush(table);
+    }
+
+    @Override
+    @Transactional
+    public RestaurantTable releaseTable(Long waiterId, Long tableId) {
+        RestaurantTable table = getTable(tableId);
+        User owner = table.getClaimedBy();
+        if (owner == null) {
+            return table;
+        }
+        if (!owner.getId().equals(waiterId)) {
+            throw new ConflictException("Table " + table.getNumber() + " is claimed by "
+                    + TableMapper.displayName(owner) + ", not you");
+        }
+        return clearClaim(table);
+    }
+
+    @Override
+    @Transactional
+    public RestaurantTable forceRelease(Long tableId) {
+        return clearClaim(getTable(tableId));
+    }
+
+    private RestaurantTable clearClaim(RestaurantTable table) {
+        table.setClaimedBy(null);
+        table.setClaimedAt(null);
+        return tableRepository.saveAndFlush(table);
+    }
+
+    private RestaurantTable getTable(Long id) {
+        return tableRepository.findByIdAndArchivedFalse(id)
+                .orElseThrow(() -> new EntityNotFoundException("Table not found"));
+    }
+}

@@ -41,7 +41,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll() // CORS preflight
                         .requestMatchers("/api/public/**", "/error").permitAll()
                         .requestMatchers("/api/manager/**").hasRole("MANAGER")
-                        // Phase 2 adds: /api/waiter/**, /api/kitchen/**
+                        // Managers can also work the floor
+                        .requestMatchers("/api/waiter/**").hasAnyRole("WAITER", "MANAGER")
+                        // Phase 2 adds: /api/kitchen/**
                         .anyRequest().authenticated())
                 // No token on a protected route -> 401 (the default would be 403)
                 .exceptionHandling(exceptions -> exceptions

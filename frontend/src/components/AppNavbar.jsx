@@ -9,6 +9,7 @@ export default function AppNavbar() {
     const { profile, logout } = useAuth()
     const location = useLocation()
     const isManager = profile?.role === 'MANAGER'
+    const isFloorStaff = isManager || profile?.role === 'WAITER'
 
     return (
         <Navbar bg="dark" variant="dark" expand="md" className="px-3">
@@ -27,10 +28,18 @@ export default function AppNavbar() {
                     <Nav.Link as={NavLink} to="/menu">
                         Menu
                     </Nav.Link>
+                    {isFloorStaff && (
+                        <Nav.Link as={NavLink} to="/waiter/tables">
+                            Floor plan
+                        </Nav.Link>
+                    )}
                     {isManager && (
                         <>
                             <Nav.Link as={NavLink} to="/manager/menu">
                                 Edit menu
+                            </Nav.Link>
+                            <Nav.Link as={NavLink} to="/manager/tables">
+                                Tables
                             </Nav.Link>
                             <Nav.Link as={NavLink} to="/manager/staff">
                                 Staff
