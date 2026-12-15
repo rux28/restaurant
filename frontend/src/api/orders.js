@@ -28,3 +28,8 @@ export async function sendOrderToKitchen(tableId) {
     const { data } = await api.post(`${base(tableId)}/send`)
     return data
 }
+
+export async function settleOrder(tableId, request) {
+    const { data } = await api.post(`${base(tableId)}/settlement`, request)
+    return data
+}

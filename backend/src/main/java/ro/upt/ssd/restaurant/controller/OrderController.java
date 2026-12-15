@@ -1,5 +1,6 @@
 package ro.upt.ssd.restaurant.controller;
 
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -7,9 +8,12 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import ro.upt.ssd.restaurant.dto.AddOrderItemRequest;
 import ro.upt.ssd.restaurant.dto.OrderDto;
+import ro.upt.ssd.restaurant.dto.SettlementRequest;
+import ro.upt.ssd.restaurant.dto.SettlementResponse;
 import ro.upt.ssd.restaurant.dto.UpdateOrderItemRequest;
 import ro.upt.ssd.restaurant.entity.DineInOrder;
 import ro.upt.ssd.restaurant.mapper.OrderMapper;
+import ro.upt.ssd.restaurant.mapper.SettlementMapper;
 import ro.upt.ssd.restaurant.security.AuthUser;
 import ro.upt.ssd.restaurant.service.OrderService;
 
@@ -56,6 +60,13 @@ public class OrderController {
     @PostMapping("/send")
     public ResponseEntity<?> sendToKitchen(@AuthenticationPrincipal AuthUser waiter, @PathVariable Long tableId) {
         return ResponseEntity.ok(OrderMapper.mapOrderToDto(orderService.sendToKitchen(waiter.id(), tableId)));
+    }
+
+    @PostMapping("/settlement")
+    public ResponseEntity<SettlementResponse> settle(@AuthenticationPrincipal AuthUser waiter,
+                                                      @PathVariable Long tableId,
+                                                      @Valid @RequestBody SettlementRequest request) {
+        return ResponseEntity.ok(SettlementMapper.map(orderService.settle(waiter.id(), tableId, request)));
     }
 
     private OrderDto toDto(Optional<DineInOrder> order, Long tableId) {

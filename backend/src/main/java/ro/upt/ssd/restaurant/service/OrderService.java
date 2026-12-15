@@ -1,6 +1,8 @@
 package ro.upt.ssd.restaurant.service;
 
+import ro.upt.ssd.restaurant.dto.SettlementRequest;
 import ro.upt.ssd.restaurant.entity.DineInOrder;
+import ro.upt.ssd.restaurant.entity.OrderSettlement;
 import ro.upt.ssd.restaurant.entity.RestaurantTable;
 import ro.upt.ssd.restaurant.security.AuthUser;
 
@@ -21,4 +23,6 @@ public interface OrderService {
     Optional<DineInOrder> removeItem(Long waiterId, Long tableId, Long itemId);
 
     DineInOrder sendToKitchen(Long waiterId, Long tableId);
+
+    OrderSettlement settle(Long waiterId, Long tableId, SettlementRequest request);
 }

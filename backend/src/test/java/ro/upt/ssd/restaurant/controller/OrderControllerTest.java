@@ -5,29 +5,56 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.context.WebApplicationContext;
+import ro.upt.ssd.restaurant.dto.SettlementPaymentRequest;
+import ro.upt.ssd.restaurant.dto.SettlementRequest;
 import ro.upt.ssd.restaurant.entity.MenuItem;
+import ro.upt.ssd.restaurant.entity.OrderSettlement;
 import ro.upt.ssd.restaurant.entity.RestaurantTable;
+import ro.upt.ssd.restaurant.entity.SettlementPayment;
 import ro.upt.ssd.restaurant.entity.User;
+import ro.upt.ssd.restaurant.enums.DineInOrderStatus;
 import ro.upt.ssd.restaurant.enums.MenuCategory;
 import ro.upt.ssd.restaurant.enums.Role;
+import ro.upt.ssd.restaurant.enums.SettlementPaymentMethod;
 import ro.upt.ssd.restaurant.enums.TableArea;
 import ro.upt.ssd.restaurant.enums.UserStatus;
 import ro.upt.ssd.restaurant.repository.DineInOrderRepository;
 import ro.upt.ssd.restaurant.repository.MenuItemRepository;
+import ro.upt.ssd.restaurant.repository.OrderSettlementRepository;
 import ro.upt.ssd.restaurant.repository.RestaurantTableRepository;
 import ro.upt.ssd.restaurant.repository.UserRepository;
 import ro.upt.ssd.restaurant.security.TokenVerifier;
 import ro.upt.ssd.restaurant.security.VerifiedToken;
+import ro.upt.ssd.restaurant.service.OrderService;
+import ro.upt.ssd.restaurant.service.TableService;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicReference;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -59,11 +86,27 @@ public class OrderControllerTest {
     @Autowired
     private DineInOrderRepository orderRepository;
 
+    @Autowired
+    private OrderSettlementRepository settlementRepository;
+
+    @Autowired
+    private OrderService orderService;
+
+    @Autowired
+    private TableService tableService;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
     private MockMvc mvc;
 
     private RestaurantTable table5;
 
     private RestaurantTable table6;
+
+    private User ana;
+
+    private User dan;
 
     private MenuItem soup;
 
@@ -78,8 +121,8 @@ public class OrderControllerTest {
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
 
         userRepository.save(user("boss@test.com", "uid-manager", "Boss", Role.MANAGER));
-        User ana = userRepository.save(user("ana@test.com", "uid-ana", "Ana", Role.WAITER));
-        userRepository.save(user("dan@test.com", "uid-dan", "Dan", Role.WAITER));
+        ana = userRepository.save(user("ana@test.com", "uid-ana", "Ana", Role.WAITER));
+        dan = userRepository.save(user("dan@test.com", "uid-dan", "Dan", Role.WAITER));
         userRepository.save(user("client@test.com", "uid-client", "Cli", Role.CLIENT));
         token("token-manager", "uid-manager", "boss@test.com");
         token("token-ana", "uid-ana", "ana@test.com");
@@ -100,6 +143,7 @@ public class OrderControllerTest {
     // Other test classes delete all users, tables and menu items; orders would block that
     @AfterEach
     void cleanUp() {
+        settlementRepository.deleteAll();
         orderRepository.deleteAll();
         tableRepository.deleteAll();
         menuItemRepository.deleteAll();
@@ -123,6 +167,18 @@ public class OrderControllerTest {
         return "/api/waiter/tables/" + table.getId() + "/order";
     }
 
+    private ResultActions settle(String who, RestaurantTable table, String request) throws Exception {
+        return mvc.perform(post(orderUrl(table) + "/settlement").header("Authorization", who)
+                .contentType(MediaType.APPLICATION_JSON).content(request));
+    }
+
+    private String settlementRequest(Long orderId, long expectedBillCents, String payments, long manualTipCents) {
+        return "{\"orderId\":" + orderId
+                + ",\"expectedBillCents\":" + expectedBillCents
+                + ",\"payments\":" + payments
+                + ",\"manualTipCents\":" + manualTipCents + "}";
+    }
+
     private ResultActions add(String who, RestaurantTable table, MenuItem item, int quantity, String notes) throws Exception {
         String notesJson = notes == null ? "null" : "\"" + notes + "\"";
         return mvc.perform(post(orderUrl(table) + "/items").header("Authorization", who)
@@ -131,7 +187,7 @@ public class OrderControllerTest {
     }
 
     private Long itemId(int index) {
-        return orderRepository.findAll().getFirst().getItems().get(index).getId();
+        return orderRepository.findAll().get(0).getItems().get(index).getId();
     }
 
     @Test
@@ -269,5 +325,259 @@ public class OrderControllerTest {
         mvc.perform(get(orderUrl(table5)).header("Authorization", ANA))
                 .andExpect(jsonPath("$.items[0].status").value("PENDING"))
                 .andExpect(jsonPath("$.items[1].available").value(false));
+    }
+
+    @Test
+    void settlementPersistsSplitPaymentsAndAllowsOnlyOnePerOrder() throws Exception {
+        add(ANA, table5, soup, 1, null);
+        var order = orderRepository.findByTableIdAndStatus(table5.getId(), DineInOrderStatus.OPEN).orElseThrow();
+        OrderSettlement settlement = OrderSettlement.builder()
+                .order(order)
+                .settledBy(order.getWaiter())
+                .settledAt(Instant.now())
+                .billCents(2_450L)
+                .automaticTipCents(50L)
+                .manualTipCents(125L)
+                .build();
+        settlement.getPayments().add(SettlementPayment.builder()
+                .settlement(settlement).method(SettlementPaymentMethod.CASH).amountCents(1_000L).build());
+        settlement.getPayments().add(SettlementPayment.builder()
+                .settlement(settlement).method(SettlementPaymentMethod.CARD).amountCents(1_500L).build());
+
+        settlementRepository.saveAndFlush(settlement);
+
+        var reloaded = settlementRepository.findByOrderId(order.getId()).orElseThrow();
+        assertEquals(2_450L, reloaded.getBillCents());
+        assertEquals(50L, reloaded.getAutomaticTipCents());
+        assertEquals(125L, reloaded.getManualTipCents());
+        assertEquals(2, reloaded.getPayments().size());
+        assertEquals(SettlementPaymentMethod.CASH, reloaded.getPayments().get(0).getMethod());
+        assertEquals(1_500L, reloaded.getPayments().get(1).getAmountCents());
+
+        OrderSettlement duplicate = OrderSettlement.builder()
+                .order(order)
+                .settledBy(order.getWaiter())
+                .settledAt(Instant.now())
+                .billCents(2_450L)
+                .automaticTipCents(0L)
+                .manualTipCents(0L)
+                .build();
+        assertThrows(DataIntegrityViolationException.class, () -> settlementRepository.saveAndFlush(duplicate));
+    }
+
+    @Test
+    void orderEditWaitsForTheTableRowLock() throws Exception {
+        add(ANA, table5, soup, 1, null);
+        Long itemId = itemId(0);
+        Long waiterId = table5.getClaimedBy().getId();
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        CountDownLatch attempted = new CountDownLatch(1);
+        AtomicReference<Future<?>> update = new AtomicReference<>();
+        try {
+            new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+                tableRepository.findByIdForUpdate(table5.getId()).orElseThrow();
+                update.set(executor.submit(() -> {
+                    attempted.countDown();
+                    return orderService.updateItem(waiterId, table5.getId(), itemId, 2, null);
+                }));
+                awaitAttempt(attempted);
+                assertThrows(TimeoutException.class, () -> update.get().get(250, TimeUnit.MILLISECONDS));
+            });
+
+            assertNotNull(update.get().get(3, TimeUnit.SECONDS));
+            assertEquals(2, orderRepository.findByTableIdAndStatus(table5.getId(), DineInOrderStatus.OPEN)
+                    .orElseThrow().getItems().get(0).getQuantity());
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
+    void tableReleaseWaitsForTheTableRowLock() throws Exception {
+        table6.setClaimedBy(table5.getClaimedBy());
+        table6.setClaimedAt(Instant.now());
+        tableRepository.saveAndFlush(table6);
+        Long waiterId = table5.getClaimedBy().getId();
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        CountDownLatch attempted = new CountDownLatch(1);
+        AtomicReference<Future<?>> release = new AtomicReference<>();
+        try {
+            new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+                tableRepository.findByIdForUpdate(table6.getId()).orElseThrow();
+                release.set(executor.submit(() -> {
+                    attempted.countDown();
+                    return tableService.releaseTable(waiterId, table6.getId());
+                }));
+                awaitAttempt(attempted);
+                assertThrows(TimeoutException.class, () -> release.get().get(250, TimeUnit.MILLISECONDS));
+            });
+
+            assertNotNull(release.get().get(3, TimeUnit.SECONDS));
+            assertNull(tableRepository.findById(table6.getId()).orElseThrow().getClaimedBy());
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
+    void settlementClosesOrderReleasesClaimAndAllowsIdenticalRetryWithoutTouchingNewOrder() throws Exception {
+        add(ANA, table5, soup, 1, null);
+        mvc.perform(post(orderUrl(table5) + "/send").header("Authorization", ANA)).andExpect(status().isOk());
+        Long orderId = orderRepository.findByTableIdAndStatus(table5.getId(), DineInOrderStatus.OPEN)
+                .orElseThrow().getId();
+        String request = settlementRequest(orderId, 2_450,
+                "[{\"method\":\"CASH\",\"amountCents\":1000},{\"method\":\"CARD\",\"amountCents\":1000},"
+                        + "{\"method\":\"VOUCHER\",\"amountCents\":550}]", 200);
+
+        settle(ANA, table5, request)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.orderId").value(orderId))
+                .andExpect(jsonPath("$.billCents").value(2_450))
+                .andExpect(jsonPath("$.payments.length()").value(3))
+                .andExpect(jsonPath("$.automaticTipCents").value(100))
+                .andExpect(jsonPath("$.manualTipCents").value(200))
+                .andExpect(jsonPath("$.totalTipCents").value(300))
+                .andExpect(jsonPath("$.tipPercentage").value(12.24))
+                .andExpect(jsonPath("$.settledAt").exists());
+
+        var closedOrder = orderRepository.findById(orderId).orElseThrow();
+        assertEquals(DineInOrderStatus.CLOSED, closedOrder.getStatus());
+        assertNotNull(closedOrder.getClosedAt());
+        assertNull(tableRepository.findById(table5.getId()).orElseThrow().getClaimedBy());
+        assertEquals(1, settlementRepository.count());
+
+        settle(ANA, table5, request).andExpect(status().isOk());
+        settle(ANA, table5, settlementRequest(orderId, 2_450,
+                        "[{\"method\":\"CASH\",\"amountCents\":1000},{\"method\":\"CARD\",\"amountCents\":1000},"
+                                + "{\"method\":\"VOUCHER\",\"amountCents\":550}]", 201))
+                .andExpect(status().isConflict());
+
+        tableService.claimTable(dan.getId(), table5.getId());
+        add(DAN, table5, salmon, 1, null).andExpect(status().isOk());
+        Long nextOrderId = orderRepository.findByTableIdAndStatus(table5.getId(), DineInOrderStatus.OPEN)
+                .orElseThrow().getId();
+        assertNotEquals(orderId, nextOrderId);
+        settle(ANA, table5, request).andExpect(status().isOk());
+        assertEquals(nextOrderId, orderRepository.findByTableIdAndStatus(table5.getId(), DineInOrderStatus.OPEN)
+                .orElseThrow().getId());
+        assertEquals(dan.getId(), tableRepository.findById(table5.getId()).orElseThrow().getClaimedBy().getId());
+        assertEquals(1, settlementRepository.count());
+    }
+
+    @Test
+    void settlementRequiresTheCurrentClaimantAndAnOrderSentToKitchen() throws Exception {
+        add(ANA, table5, soup, 1, null);
+        Long orderId = orderRepository.findByTableIdAndStatus(table5.getId(), DineInOrderStatus.OPEN)
+                .orElseThrow().getId();
+        String request = settlementRequest(orderId, 2_450,
+                "[{\"method\":\"CASH\",\"amountCents\":2450}]", 0);
+
+        settle(DAN, table5, request).andExpect(status().isForbidden());
+        settle(MANAGER, table5, request).andExpect(status().isForbidden());
+        settle(ANA, table5, request).andExpect(status().isBadRequest());
+        assertEquals(DineInOrderStatus.OPEN, orderRepository.findById(orderId).orElseThrow().getStatus());
+        assertEquals(ana.getId(), table5.getClaimedBy().getId());
+
+        mvc.perform(post(orderUrl(table5) + "/send").header("Authorization", ANA)).andExpect(status().isOk());
+        settle(ANA, table5, settlementRequest(orderId + 1, 2_450,
+                        "[{\"method\":\"CASH\",\"amountCents\":2450}]", 0))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void settlementRejectsStaleTotalsInvalidPaymentsAndUnderpaymentWithoutPartialChanges() throws Exception {
+        add(ANA, table5, soup, 1, null);
+        mvc.perform(post(orderUrl(table5) + "/send").header("Authorization", ANA)).andExpect(status().isOk());
+        Long orderId = orderRepository.findByTableIdAndStatus(table5.getId(), DineInOrderStatus.OPEN)
+                .orElseThrow().getId();
+
+        settle(ANA, table5, settlementRequest(orderId, 2_400,
+                        "[{\"method\":\"CASH\",\"amountCents\":2500}]", 0))
+                .andExpect(status().isConflict());
+        settle(ANA, table5, settlementRequest(orderId, 2_450,
+                        "[{\"method\":\"CASH\",\"amountCents\":2400}]", 0))
+                .andExpect(status().isBadRequest());
+        settle(ANA, table5, settlementRequest(orderId, 2_450,
+                        "[{\"method\":\"CASH\",\"amountCents\":0}]", 0))
+                .andExpect(status().isBadRequest());
+        settle(ANA, table5, settlementRequest(orderId, 2_450,
+                        "[{\"method\":\"CASH\",\"amountCents\":2450.5}]", 0))
+                .andExpect(status().isBadRequest());
+        settle(ANA, table5, settlementRequest(orderId, 2_450, "[]", 0))
+                .andExpect(status().isBadRequest());
+
+        assertEquals(DineInOrderStatus.OPEN, orderRepository.findById(orderId).orElseThrow().getStatus());
+        assertEquals(table5.getClaimedBy().getId(),
+                tableRepository.findById(table5.getId()).orElseThrow().getClaimedBy().getId());
+        assertEquals(0, settlementRepository.count());
+    }
+
+    @Test
+    void concurrentIdenticalSettlementRequestsCreateOnlyOneSettlement() throws Exception {
+        add(ANA, table5, soup, 1, null);
+        mvc.perform(post(orderUrl(table5) + "/send").header("Authorization", ANA)).andExpect(status().isOk());
+        Long orderId = orderRepository.findByTableIdAndStatus(table5.getId(), DineInOrderStatus.OPEN)
+                .orElseThrow().getId();
+        String request = settlementRequest(orderId, 2_450, "[{\"method\":\"CARD\",\"amountCents\":2450}]", 0);
+
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+        Callable<Integer> attempt = () -> {
+            ready.countDown();
+            if (!start.await(2, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("Concurrent settlement test did not start");
+            }
+            return settle(ANA, table5, request).andReturn().getResponse().getStatus();
+        };
+        try {
+            Future<Integer> first = executor.submit(attempt);
+            Future<Integer> second = executor.submit(attempt);
+            assertTrue(ready.await(2, TimeUnit.SECONDS));
+            start.countDown();
+            assertEquals(200, first.get(5, TimeUnit.SECONDS));
+            assertEquals(200, second.get(5, TimeUnit.SECONDS));
+            assertEquals(1, settlementRepository.count());
+            assertEquals(DineInOrderStatus.CLOSED, orderRepository.findById(orderId).orElseThrow().getStatus());
+            assertNull(tableRepository.findById(table5.getId()).orElseThrow().getClaimedBy());
+        } finally {
+            start.countDown();
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
+    void settlementOrderAndClaimChangesRollbackTogether() throws Exception {
+        add(ANA, table5, soup, 1, null);
+        mvc.perform(post(orderUrl(table5) + "/send").header("Authorization", ANA)).andExpect(status().isOk());
+        Long orderId = orderRepository.findByTableIdAndStatus(table5.getId(), DineInOrderStatus.OPEN)
+                .orElseThrow().getId();
+        SettlementPaymentRequest payment = new SettlementPaymentRequest();
+        payment.setMethod(SettlementPaymentMethod.CASH);
+        payment.setAmountCents(BigDecimal.valueOf(2_450));
+        SettlementRequest request = new SettlementRequest();
+        request.setOrderId(orderId);
+        request.setExpectedBillCents(BigDecimal.valueOf(2_450));
+        request.setPayments(List.of(payment));
+        request.setManualTipCents(BigDecimal.ZERO);
+
+        assertThrows(IllegalStateException.class, () -> new TransactionTemplate(transactionManager)
+                .executeWithoutResult(status -> {
+                    orderService.settle(ana.getId(), table5.getId(), request);
+                    throw new IllegalStateException("Force the enclosing transaction to roll back");
+                }));
+
+        assertEquals(DineInOrderStatus.OPEN, orderRepository.findById(orderId).orElseThrow().getStatus());
+        assertEquals(ana.getId(), tableRepository.findById(table5.getId()).orElseThrow().getClaimedBy().getId());
+        assertEquals(0, settlementRepository.count());
+    }
+
+    private void awaitAttempt(CountDownLatch attempted) {
+        try {
+            assertTrue(attempted.await(2, TimeUnit.SECONDS));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new AssertionError(e);
+        }
     }
 }

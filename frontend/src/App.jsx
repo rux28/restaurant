@@ -11,6 +11,10 @@ import ReservationsPage from "./pages/ReservationsPage.jsx";
 import StaffReservationsPage from "./pages/StaffReservationsPage.jsx";
 import TableOrderPage from "./pages/TableOrderPage.jsx";
 
+try {
+  globalThis.sessionStorage?.removeItem('restaurant.localSettlements')
+} catch {}
+
 function App() {
   return (
       <Routes>

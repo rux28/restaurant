@@ -3,13 +3,18 @@ import { Link, useParams } from 'react-router-dom'
 import { Alert, Badge, Button, ButtonGroup, Card, Col, Container, Form, Row, Spinner } from 'react-bootstrap'
 import { useAuth } from '../auth/useAuth'
 import { apiErrorMessage } from '../api/client'
-import { addOrderItem, getOrder, removeOrderItem, sendOrderToKitchen, updateOrderItem } from '../api/orders'
+import { addOrderItem, getOrder, removeOrderItem, sendOrderToKitchen, settleOrder, updateOrderItem } from '../api/orders'
 import { getPublicMenu } from '../api/publicMenu'
 import { getFloorPlan } from '../api/tables'
 import AppNavbar from '../components/AppNavbar'
 import PaymentModal from '../components/PaymentModal'
 import { CATEGORY_LABELS, formatPrice, MENU_CATEGORIES } from '../constants/menu'
-import { createSettlementRecord, getLocalSettlement, PAYMENT_METHOD_LABELS, saveLocalSettlement } from '../utils/payment'
+import {
+    clearPendingSettlementRequest,
+    getPendingSettlementRequest,
+    PAYMENT_METHOD_LABELS,
+    savePendingSettlementRequest,
+} from '../utils/payment'
 
 /*
  * UC-5 Enter a dine-in order. The waiter who claimed the table adds dishes from the menu,
@@ -23,10 +28,14 @@ export default function TableOrderPage() {
     const [table, setTable] = useState(null)
     const [order, setOrder] = useState(null)
     const [menu, setMenu] = useState([])
-    const [loading, setLoading] = useState(true)
+    const [loadedTableId, setLoadedTableId] = useState(null)
     const [error, setError] = useState(null)
     const [notice, setNotice] = useState(null)
     const [settlement, setSettlement] = useState(null)
+    const [pendingSettlement, setPendingSettlement] = useState(() => getPendingSettlementRequest(tableId))
+    const [settlementBusy, setSettlementBusy] = useState(false)
+    const [settlementError, setSettlementError] = useState(null)
+    const [settlementRefreshBlocked, setSettlementRefreshBlocked] = useState(false)
     const [showPayment, setShowPayment] = useState(false)
     const [busy, setBusy] = useState(null) // what is being saved: 'send', `add-<id>`, `item-<id>`
 
@@ -35,23 +44,48 @@ export default function TableOrderPage() {
 
     useEffect(() => {
         let ignore = false
-        Promise.all([getFloorPlan(), getOrder(tableId), getPublicMenu()])
+        Promise.all([
+            getFloorPlan(),
+            getOrder(tableId).catch((err) => {
+                if (err.response?.status === 403) return null
+                throw err
+            }),
+            getPublicMenu(),
+        ])
             .then(([tables, orderData, menuData]) => {
                 if (ignore) return
                 setTable(tables.find((t) => String(t.id) === String(tableId)) ?? null)
                 setOrder(orderData)
-                setSettlement(getLocalSettlement(tableId, orderData.id))
                 setMenu(menuData)
+                setError(null)
+                setNotice(null)
+                setSettlement(null)
+                setSettlementError(null)
+                setSettlementRefreshBlocked(false)
+                setShowPayment(false)
+                setPendingSettlement(getPendingSettlementRequest(tableId))
             })
-            .catch((err) => !ignore && setError(apiErrorMessage(err)))
-            .finally(() => !ignore && setLoading(false))
+            .catch((err) => {
+                if (ignore) return
+                setTable(null)
+                setOrder(null)
+                setMenu([])
+                setSettlement(null)
+                setSettlementError(null)
+                setSettlementRefreshBlocked(true)
+                setShowPayment(false)
+                setPendingSettlement(getPendingSettlementRequest(tableId))
+                setError(apiErrorMessage(err))
+            })
+            .finally(() => !ignore && setLoadedTableId(String(tableId)))
         return () => {
             ignore = true
         }
     }, [tableId])
 
-    const canEdit = table?.claimedById === profile.id
-    const canEditOrder = canEdit && !settlement
+    const loading = String(loadedTableId) !== String(tableId)
+    const canEdit = table?.claimedById === profile?.id
+    const canEditOrder = Boolean(canEdit && order && !settlement && !pendingSettlement && !settlementRefreshBlocked)
 
     // Runs a change; the backend answers with the whole updated order
     const run = async (key, action, successMessage) => {
@@ -86,16 +120,100 @@ export default function TableOrderPage() {
     const send = () =>
         run('send', () => sendOrderToKitchen(tableId), `Sent ${order.pendingCount} item${order.pendingCount === 1 ? '' : 's'} to the kitchen.`)
 
-    const recordSettlement = (payments, summary) => {
+    const refreshTableAndOrder = async () => {
+        const [tablesResult, orderResult] = await Promise.allSettled([getFloorPlan(), getOrder(tableId)])
+        if (tablesResult.status === 'rejected') {
+            throw tablesResult.reason
+        }
+        setTable(tablesResult.value.find((row) => String(row.id) === String(tableId)) ?? null)
+        if (orderResult.status === 'fulfilled') {
+            setOrder(orderResult.value)
+            return orderResult.value
+        }
+        if (orderResult.reason.response?.status === 403) {
+            setOrder(null)
+            return null
+        }
+        throw orderResult.reason
+    }
+
+    const recordSettlement = async (request) => {
+        const isRetry = pendingSettlement && String(pendingSettlement.tableId) === String(tableId)
+        if (isRetry && String(pendingSettlement.request.orderId) !== String(request.orderId)) {
+            setSettlementError('The saved retry belongs to a different order and will not be sent against this one.')
+            return
+        }
+
+        const pending = isRetry
+            ? pendingSettlement
+            : { tableId: String(tableId), orderId: String(request.orderId), request }
+        const originalRequest = pending.request
+        setPendingSettlement(pending)
         try {
-            const record = createSettlementRecord({ tableId, orderId: order.id, payments, summary })
-            saveLocalSettlement(record)
-            setSettlement(record)
+            savePendingSettlementRequest(tableId, originalRequest)
+        } catch {
+            // In-memory state still keeps the exact request available while this page remains open.
+        }
+        setSettlementBusy(true)
+        setSettlementError(null)
+        setError(null)
+        try {
+            const receipt = await settleOrder(tableId, originalRequest)
+            setSettlement(receipt)
             setShowPayment(false)
             setNotice(null)
-            setError(null)
+            setSettlementError(null)
+            setPendingSettlement(null)
+            try {
+                clearPendingSettlementRequest(tableId, originalRequest.orderId)
+            } catch {
+                // A later reload may safely retry the same request and receive this saved receipt.
+            }
+            try {
+                const tables = await getFloorPlan()
+                setTable(tables.find((row) => String(row.id) === String(tableId)) ?? null)
+            } catch {
+                setNotice('Settlement recorded. Reload the floor plan to see the latest table state.')
+            }
         } catch (err) {
-            setError(err.message)
+            const status = err.response?.status
+            if (!err.response || status >= 500) {
+                setPendingSettlement(pending)
+                try {
+                    savePendingSettlementRequest(tableId, originalRequest)
+                } catch {
+                    // The original request remains in state for a retry in this page.
+                }
+                setSettlementError('The response was uncertain; this settlement may already have succeeded. Retry the same request to safely confirm it.')
+            } else {
+                setPendingSettlement(null)
+                try {
+                    clearPendingSettlementRequest(tableId, originalRequest.orderId)
+                } catch {
+                    // A stale saved request cannot be submitted automatically.
+                }
+                const message = apiErrorMessage(err)
+                setSettlementError(message)
+                if (status === 409) {
+                    setSettlementRefreshBlocked(true)
+                    try {
+                        const refreshedOrder = await refreshTableAndOrder()
+                        setSettlementRefreshBlocked(false)
+                        if (!refreshedOrder?.id) {
+                            setError(message)
+                            setShowPayment(false)
+                        }
+                    } catch {
+                        setError(`${message} Refresh the table and order before trying again.`)
+                        setShowPayment(false)
+                    }
+                } else if (!order?.id) {
+                    setError(message)
+                    setShowPayment(false)
+                }
+            }
+        } finally {
+            setSettlementBusy(false)
         }
     }
 
@@ -107,8 +225,8 @@ export default function TableOrderPage() {
     }, [menu, category, search])
 
     const categoriesInMenu = MENU_CATEGORIES.filter((c) => menu.some((dish) => dish.category === c))
-    const pending = order?.items.filter((i) => i.status === 'PENDING') ?? []
-    const sent = order?.items.filter((i) => i.status === 'SENT') ?? []
+    const pending = order?.items?.filter((i) => i.status === 'PENDING') ?? []
+    const sent = order?.items?.filter((i) => i.status === 'SENT') ?? []
     const blocked = pending.filter((i) => !i.available)
 
     if (loading) {
@@ -155,14 +273,22 @@ export default function TableOrderPage() {
                         {notice}
                     </Alert>
                 )}
+                {pendingSettlement && (
+                    <Alert variant="warning">
+                        <div className="mb-2">
+                            The result for order {pendingSettlement.orderId} is unconfirmed and it may already have succeeded.
+                            The original request is saved for this table and will not be sent against another order.
+                        </div>
+                        <Button size="sm" variant="outline-dark" onClick={() => setShowPayment(true)} disabled={settlementBusy}>
+                            Retry original settlement
+                        </Button>
+                    </Alert>
+                )}
 
                 {settlement ? (
                     <Card>
                         <Card.Body>
-                            <Card.Title className="h5">Check recorded locally</Card.Title>
-                            <Alert variant="warning" className="small">
-                                This browser-only record does not update the backend. The order remains active there, and the table is still occupied; it has not been released.
-                            </Alert>
+                            <Card.Title className="h5">Settlement recorded</Card.Title>
                             <div className="d-flex justify-content-between border-bottom py-2">
                                 <span>Bill</span>
                                 <span>{formatPrice(settlement.billCents / 100)}</span>
@@ -184,9 +310,9 @@ export default function TableOrderPage() {
                             </div>
                             <div className="d-flex justify-content-between fw-semibold mt-1">
                                 <span>Total tip</span>
-                                <span>{formatPrice(settlement.totalTipCents / 100)} ({settlement.tipPercent.toFixed(2)}%)</span>
+                                <span>{formatPrice(settlement.totalTipCents / 100)} ({Number(settlement.tipPercentage).toFixed(2)}%)</span>
                             </div>
-                            <div className="small text-muted mt-3">Recorded {new Date(settlement.paidAt).toLocaleString()}</div>
+                            <div className="small text-muted mt-3">Recorded {new Date(settlement.settledAt).toLocaleString()}</div>
                             <Link to="/waiter/tables" className="btn btn-primary mt-3">Return to floor plan</Link>
                         </Card.Body>
                     </Card>
@@ -253,7 +379,9 @@ export default function TableOrderPage() {
                             <Card.Body>
                                 <Card.Title className="h5">Order</Card.Title>
 
-                                {order.items.length === 0 ? (
+                                {!order ? (
+                                    <p className="text-muted">There is no open order available to you for this table.</p>
+                                ) : order.items.length === 0 ? (
                                     <p className="text-muted">Nothing ordered yet.{canEditOrder && ' Add dishes from the menu.'}</p>
                                 ) : (
                                     <>
@@ -337,13 +465,20 @@ export default function TableOrderPage() {
                 </Row>
                 )}
             </Container>
-            {order && showPayment && (
+            {showPayment && (order || pendingSettlement) && (
                 <PaymentModal
                     show
-                    onHide={() => setShowPayment(false)}
+                    onHide={() => {
+                        setShowPayment(false)
+                        setSettlementError(null)
+                    }}
                     onSettle={recordSettlement}
-                    billAmount={order.total}
-                    tableNumber={order.tableNumber ?? table?.number}
+                    orderId={pendingSettlement?.request.orderId ?? order?.id}
+                    pendingRequest={pendingSettlement?.request}
+                    submitting={settlementBusy}
+                    settlementError={settlementError}
+                    billAmount={pendingSettlement ? pendingSettlement.request.expectedBillCents / 100 : order?.total}
+                    tableNumber={order?.tableNumber ?? table?.number}
                 />
             )}
         </>

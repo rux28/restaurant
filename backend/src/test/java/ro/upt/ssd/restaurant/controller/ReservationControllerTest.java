@@ -222,7 +222,7 @@ public class ReservationControllerTest {
     void mine_andCancel_freeTheTable() throws Exception {
         book(ANA, day, "19:00", 2).andExpect(status().isCreated());
         book(BOB, day, "19:00", 2).andExpect(status().isCreated());
-        Long anaReservation = reservationRepository.findByUserIdOrderByStartTimeDesc(ana.getId()).getFirst().getId();
+        Long anaReservation = reservationRepository.findByUserIdOrderByStartTimeDesc(ana.getId()).get(0).getId();
 
         mvc.perform(get("/api/reservations/mine").header("Authorization", ANA))
                 .andExpect(status().isOk())

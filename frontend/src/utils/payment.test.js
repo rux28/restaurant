@@ -2,10 +2,10 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
     calculatePaymentSummary,
-    createSettlementRecord,
-    getLatestTableSettlement,
-    getLocalSettlement,
-    saveLocalSettlement,
+    createSettlementRequest,
+    clearPendingSettlementRequest,
+    getPendingSettlementRequest,
+    savePendingSettlementRequest,
 } from './payment.js'
 
 function createMemoryStorage() {
@@ -59,30 +59,47 @@ test('rejects invalid payment and manual tip amounts', () => {
     }
 })
 
-test('creates and stores a local settlement matched to table and order', () => {
-    const storage = createMemoryStorage()
-    const payments = [{ method: 'CARD', amount: '22.50' }]
-    const summary = calculatePaymentSummary(20, payments, '1.50')
-    const record = createSettlementRecord({ tableId: 7, orderId: 91, payments, summary, paidAt: '2026-01-02T03:04:05.000Z' })
+test('rejects payment amounts with more than two decimal places', () => {
+    const summary = calculatePaymentSummary(10, [{ amount: '10.001' }])
 
-    saveLocalSettlement(record, storage)
-
-    assert.equal(record.totalTipCents, 400)
-    assert.deepEqual(getLocalSettlement('7', '91', storage), record)
-    assert.equal(getLocalSettlement(7, 92, storage), null)
-    assert.deepEqual(getLatestTableSettlement(7, storage), record)
+    assert.equal(summary.amountsValid, false)
+    assert.equal(summary.canFinalize, false)
 })
 
-test('replaces a duplicate table/order record and keeps the newest table settlement', () => {
+test('builds the cent-based settlement API request from preview values', () => {
+    const payments = [
+        { method: 'CASH', amount: '40.10' },
+        { method: 'CARD', amount: '61.15' },
+    ]
+    const summary = calculatePaymentSummary('100.25', payments, '4.25')
+
+    assert.deepEqual(createSettlementRequest({ orderId: 91, payments, summary }), {
+        orderId: 91,
+        expectedBillCents: 10025,
+        payments: [
+            { method: 'CASH', amountCents: 4010 },
+            { method: 'CARD', amountCents: 6115 },
+        ],
+        manualTipCents: 425,
+    })
+})
+
+test('retains the original pending settlement request until explicitly cleared', () => {
     const storage = createMemoryStorage()
-    const first = { tableId: '1', orderId: '10', paidAt: '2026-01-01T00:00:00.000Z' }
-    const replacement = { ...first, paidAt: '2026-01-02T00:00:00.000Z' }
-    const nextOrder = { tableId: '1', orderId: '11', paidAt: '2026-01-03T00:00:00.000Z' }
+    const request = {
+        orderId: 91,
+        expectedBillCents: 10025,
+        payments: [{ method: 'CARD', amountCents: 10500 }],
+        manualTipCents: 25,
+    }
 
-    saveLocalSettlement(first, storage)
-    saveLocalSettlement(replacement, storage)
-    saveLocalSettlement(nextOrder, storage)
+    savePendingSettlementRequest(7, request, storage)
 
-    assert.deepEqual(getLocalSettlement('1', '10', storage), replacement)
-    assert.deepEqual(getLatestTableSettlement('1', storage), nextOrder)
+    assert.deepEqual(getPendingSettlementRequest('7', storage), {
+        tableId: '7',
+        orderId: '91',
+        request,
+    })
+    clearPendingSettlementRequest(7, 91, storage)
+    assert.equal(getPendingSettlementRequest(7, storage), null)
 })
