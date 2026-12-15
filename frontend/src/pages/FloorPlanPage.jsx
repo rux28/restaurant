@@ -6,6 +6,7 @@ import { apiErrorMessage } from '../api/client'
 import { claimTable, getFloorPlan, releaseTable } from '../api/tables'
 import AppNavbar from '../components/AppNavbar'
 import { AREA_LABELS, groupTablesByArea, TABLE_STATUS_BADGES } from '../constants/tables'
+import { getLatestTableSettlement } from '../utils/payment'
 
 // No real-time updates yet (WebSocket comes later), so poll so claims by other waiters show up
 const REFRESH_MS = 15000
@@ -167,6 +168,7 @@ function TableTile({ table, mine, busy, canViewOrders, onClaim, onRelease }) {
         ? { bg: 'primary', text: 'dark', label: 'Yours' }
         : TABLE_STATUS_BADGES[table.status] ?? TABLE_STATUS_BADGES.FREE
     const occupied = table.status === 'OCCUPIED'
+    const localSettlement = getLatestTableSettlement(table.id)
 
     return (
         <Card className="h-100 text-center" border={mine ? 'primary' : undefined} style={mine ? { borderWidth: 2 } : undefined}>
@@ -183,7 +185,17 @@ function TableTile({ table, mine, busy, canViewOrders, onClaim, onRelease }) {
                             Occupied
                         </Badge>
                     )}
+                    {localSettlement && (
+                        <Badge bg="success" className="ms-1">
+                            Local payment record
+                        </Badge>
+                    )}
                 </div>
+                {localSettlement && (
+                    <div className="small text-muted">
+                        Backend table status remains {table.status.toLowerCase()}; payment was not synchronized.
+                    </div>
+                )}
                 {!mine && table.claimedByName && (
                     <div className="small text-muted text-truncate" title={table.claimedByName}>
                         {table.claimedByName}

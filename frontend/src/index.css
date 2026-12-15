@@ -134,3 +134,102 @@
   width: 28px;
   height: 28px;
 }
+
+/* Home page */
+.home-page {
+  min-height: calc(100vh - 67px);
+}
+
+.home-hero {
+  position: relative;
+  overflow: hidden;
+  border-left: 5px solid var(--rest-gold);
+  color: var(--rest-cream);
+  background: var(--rest-espresso);
+}
+
+.home-hero::after {
+  position: absolute;
+  top: -8rem;
+  right: -3rem;
+  width: 22rem;
+  height: 22rem;
+  border: 1px solid rgba(254, 225, 135, 0.3);
+  border-radius: 50%;
+  content: '';
+}
+
+.home-hero-content {
+  position: relative;
+  z-index: 1;
+  max-width: 44rem;
+}
+
+.home-hero-content > p:first-child {
+  color: var(--rest-gold-light);
+  letter-spacing: 0.08em;
+}
+
+.home-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.home-shortcut {
+  display: inline-flex;
+  flex: 1 1 13rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  text-align: left;
+}
+
+.home-photo-placeholder {
+  display: flex;
+  min-height: 12rem;
+  align-items: flex-end;
+  padding: 1rem;
+  background-color: var(--rest-sand);
+}
+
+.home-photo-placeholder > span {
+  padding: 0.35rem 0.6rem;
+  border-radius: 0.25rem;
+  color: #fff;
+  background: rgba(43, 38, 34, 0.82);
+  font-size: 0.875rem;
+}
+
+.home-photo-placeholder--dining {
+  background: linear-gradient(145deg, #d5c2a5 0%, #efe8da 48%, #a28a69 100%);
+}
+
+.home-photo-placeholder--food {
+  background: linear-gradient(145deg, #e8c68b 0%, #b66b45 55%, #754a36 100%);
+}
+
+.home-photo-placeholder--terrace {
+  background: linear-gradient(145deg, #d9dfc3 0%, #8f9b72 52%, #58624b 100%);
+}
+
+.navbar-account-name {
+  max-width: 14rem;
+}
+
+@media (max-width: 767.98px) {
+  .navbar-account-name {
+    max-width: min(100%, 20rem);
+  }
+}
+
+@media (max-width: 575.98px) {
+  .home-photo-placeholder {
+    min-height: 10rem;
+  }
+
+  .home-shortcut {
+    flex-basis: 100%;
+  }
+}

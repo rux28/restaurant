@@ -7,7 +7,9 @@ import { addOrderItem, getOrder, removeOrderItem, sendOrderToKitchen, updateOrde
 import { getPublicMenu } from '../api/publicMenu'
 import { getFloorPlan } from '../api/tables'
 import AppNavbar from '../components/AppNavbar'
+import PaymentModal from '../components/PaymentModal'
 import { CATEGORY_LABELS, formatPrice, MENU_CATEGORIES } from '../constants/menu'
+import { createSettlementRecord, getLocalSettlement, PAYMENT_METHOD_LABELS, saveLocalSettlement } from '../utils/payment'
 
 /*
  * UC-5 Enter a dine-in order. The waiter who claimed the table adds dishes from the menu,
@@ -24,6 +26,8 @@ export default function TableOrderPage() {
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState(null)
     const [notice, setNotice] = useState(null)
+    const [settlement, setSettlement] = useState(null)
+    const [showPayment, setShowPayment] = useState(false)
     const [busy, setBusy] = useState(null) // what is being saved: 'send', `add-<id>`, `item-<id>`
 
     const [category, setCategory] = useState('ALL')
@@ -36,6 +40,7 @@ export default function TableOrderPage() {
                 if (ignore) return
                 setTable(tables.find((t) => String(t.id) === String(tableId)) ?? null)
                 setOrder(orderData)
+                setSettlement(getLocalSettlement(tableId, orderData.id))
                 setMenu(menuData)
             })
             .catch((err) => !ignore && setError(apiErrorMessage(err)))
@@ -46,6 +51,7 @@ export default function TableOrderPage() {
     }, [tableId])
 
     const canEdit = table?.claimedById === profile.id
+    const canEditOrder = canEdit && !settlement
 
     // Runs a change; the backend answers with the whole updated order
     const run = async (key, action, successMessage) => {
@@ -79,6 +85,19 @@ export default function TableOrderPage() {
     const removeItem = (item) => run(`item-${item.id}`, () => removeOrderItem(tableId, item.id))
     const send = () =>
         run('send', () => sendOrderToKitchen(tableId), `Sent ${order.pendingCount} item${order.pendingCount === 1 ? '' : 's'} to the kitchen.`)
+
+    const recordSettlement = (payments, summary) => {
+        try {
+            const record = createSettlementRecord({ tableId, orderId: order.id, payments, summary })
+            saveLocalSettlement(record)
+            setSettlement(record)
+            setShowPayment(false)
+            setNotice(null)
+            setError(null)
+        } catch (err) {
+            setError(err.message)
+        }
+    }
 
     const visibleMenu = useMemo(() => {
         const query = search.trim().toLowerCase()
@@ -137,8 +156,43 @@ export default function TableOrderPage() {
                     </Alert>
                 )}
 
+                {settlement ? (
+                    <Card>
+                        <Card.Body>
+                            <Card.Title className="h5">Check recorded locally</Card.Title>
+                            <Alert variant="warning" className="small">
+                                This browser-only record does not update the backend. The order remains active there, and the table is still occupied; it has not been released.
+                            </Alert>
+                            <div className="d-flex justify-content-between border-bottom py-2">
+                                <span>Bill</span>
+                                <span>{formatPrice(settlement.billCents / 100)}</span>
+                            </div>
+                            <h2 className="h6 mt-3">Recorded payments</h2>
+                            {settlement.payments.map((payment, index) => (
+                                <div key={`${payment.method}-${index}`} className="d-flex justify-content-between py-1">
+                                    <span>{PAYMENT_METHOD_LABELS[payment.method] ?? payment.method}</span>
+                                    <span>{formatPrice(payment.amountCents / 100)}</span>
+                                </div>
+                            ))}
+                            <div className="d-flex justify-content-between mt-2">
+                                <span>Automatic tip</span>
+                                <span>{formatPrice(settlement.automaticTipCents / 100)}</span>
+                            </div>
+                            <div className="d-flex justify-content-between">
+                                <span>Additional manual tip</span>
+                                <span>{formatPrice(settlement.manualTipCents / 100)}</span>
+                            </div>
+                            <div className="d-flex justify-content-between fw-semibold mt-1">
+                                <span>Total tip</span>
+                                <span>{formatPrice(settlement.totalTipCents / 100)} ({settlement.tipPercent.toFixed(2)}%)</span>
+                            </div>
+                            <div className="small text-muted mt-3">Recorded {new Date(settlement.paidAt).toLocaleString()}</div>
+                            <Link to="/waiter/tables" className="btn btn-primary mt-3">Return to floor plan</Link>
+                        </Card.Body>
+                    </Card>
+                ) : (
                 <Row className="g-4">
-                    {canEdit && (
+                    {canEditOrder && (
                         <Col lg={7}>
                             <Card>
                                 <Card.Body>
@@ -194,13 +248,13 @@ export default function TableOrderPage() {
                         </Col>
                     )}
 
-                    <Col lg={canEdit ? 5 : 12}>
+                    <Col lg={canEditOrder ? 5 : 12}>
                         <Card className="position-sticky" style={{ top: 16 }}>
                             <Card.Body>
                                 <Card.Title className="h5">Order</Card.Title>
 
                                 {order.items.length === 0 ? (
-                                    <p className="text-muted">Nothing ordered yet.{canEdit && ' Add dishes from the menu.'}</p>
+                                    <p className="text-muted">Nothing ordered yet.{canEditOrder && ' Add dishes from the menu.'}</p>
                                 ) : (
                                     <>
                                         {pending.length > 0 && (
@@ -210,7 +264,7 @@ export default function TableOrderPage() {
                                                     <PendingItem
                                                         key={item.id}
                                                         item={item}
-                                                        editable={canEdit}
+                                                        editable={canEditOrder}
                                                         busy={busy === `item-${item.id}`}
                                                         onQuantity={(q) => changeQuantity(item, q)}
                                                         onNotes={(notes) => changeNotes(item, notes)}
@@ -245,7 +299,7 @@ export default function TableOrderPage() {
                                     </>
                                 )}
 
-                                {canEdit && (
+                                {canEditOrder && (
                                     <>
                                         {blocked.length > 0 && (
                                             <Alert variant="warning" className="small">
@@ -262,13 +316,36 @@ export default function TableOrderPage() {
                                             {busy === 'send' && <Spinner size="sm" animation="border" className="me-2" />}
                                             Send to kitchen{pending.length > 0 && ` (${pending.length})`}
                                         </Button>
+                                        {order.items.length > 0 && (
+                                            <>
+                                                <Button
+                                                    className="w-100 mt-2"
+                                                    variant="outline-dark"
+                                                    onClick={() => setShowPayment(true)}
+                                                    disabled={order.id == null || pending.length > 0 || blocked.length > 0 || sent.length === 0 || busy !== null}
+                                                >
+                                                    Settle check
+                                                </Button>
+                                                {pending.length > 0 && <div className="small text-muted text-center mt-2">Send all items to the kitchen before settling.</div>}
+                                            </>
+                                        )}
                                     </>
                                 )}
                             </Card.Body>
                         </Card>
                     </Col>
                 </Row>
+                )}
             </Container>
+            {order && showPayment && (
+                <PaymentModal
+                    show
+                    onHide={() => setShowPayment(false)}
+                    onSettle={recordSettlement}
+                    billAmount={order.total}
+                    tableNumber={order.tableNumber ?? table?.number}
+                />
+            )}
         </>
     )
 }
