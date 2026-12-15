@@ -24,6 +24,11 @@ export function apiErrorMessage(err) {
     }
     const data = err.response.data
     if (data?.errorMessage) return data.errorMessage
+    if (data?.detail) return data.detail
+    const validationMessage = data && typeof data === 'object'
+        ? Object.values(data).find((value) => typeof value === 'string')
+        : null
+    if (validationMessage) return validationMessage
     if (err.response.status === 401) return 'Your session is invalid or expired. Please sign in again.'
     if (err.response.status === 403) return 'You do not have access to this account.'
     return `Request failed (${err.response.status}).`

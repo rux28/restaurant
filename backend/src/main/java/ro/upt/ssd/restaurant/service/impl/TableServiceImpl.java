@@ -92,7 +92,7 @@ public class TableServiceImpl implements TableService {
     @Override
     @Transactional
     public RestaurantTable updateTable(Long id, TableRequest request) {
-        RestaurantTable table = getTable(id);
+        RestaurantTable table = lockTable(id);
         if (tableRepository.existsByNumberAndArchivedFalseAndIdNot(request.getNumber(), id)) {
             throw new ConflictException("Table " + request.getNumber() + " already exists");
         }
@@ -105,7 +105,7 @@ public class TableServiceImpl implements TableService {
     @Override
     @Transactional
     public void deleteTable(Long id) {
-        RestaurantTable table = getTable(id);
+        RestaurantTable table = lockTable(id);
         if (table.getClaimedBy() != null) {
             throw new ConflictException("Table " + table.getNumber() + " is claimed by "
                     + TableMapper.displayName(table.getClaimedBy()) + ". Release it first.");
@@ -123,7 +123,7 @@ public class TableServiceImpl implements TableService {
     @Override
     @Transactional
     public RestaurantTable claimTable(Long waiterId, Long tableId) {
-        RestaurantTable table = getTable(tableId);
+        RestaurantTable table = lockTable(tableId);
         User owner = table.getClaimedBy();
         if (owner != null) {
             if (owner.getId().equals(waiterId)) {
@@ -140,7 +140,7 @@ public class TableServiceImpl implements TableService {
     @Override
     @Transactional
     public RestaurantTable releaseTable(Long waiterId, Long tableId) {
-        RestaurantTable table = getTable(tableId);
+        RestaurantTable table = lockTable(tableId);
         User owner = table.getClaimedBy();
         if (owner == null) {
             return table;
@@ -156,7 +156,7 @@ public class TableServiceImpl implements TableService {
     @Override
     @Transactional
     public RestaurantTable forceRelease(Long tableId) {
-        return clearClaim(getTable(tableId));
+        return clearClaim(lockTable(tableId));
     }
 
     // Guests are still seated: the bill must be settled first (UC-6)
@@ -173,8 +173,9 @@ public class TableServiceImpl implements TableService {
         return tableRepository.saveAndFlush(table);
     }
 
-    private RestaurantTable getTable(Long id) {
-        return tableRepository.findByIdAndArchivedFalse(id)
+    private RestaurantTable lockTable(Long id) {
+        return tableRepository.findByIdForUpdate(id)
+                .filter(table -> !table.getArchived())
                 .orElseThrow(() -> new EntityNotFoundException("Table not found"));
     }
 }

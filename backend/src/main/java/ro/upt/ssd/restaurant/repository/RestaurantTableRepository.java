@@ -21,7 +21,7 @@ public interface RestaurantTableRepository extends JpaRepository<RestaurantTable
 
     boolean existsByNumberAndArchivedFalseAndIdNot(Integer number, Long id);
 
-    // Row lock while booking, so two clients can't reserve the same table for the same time
+    // Serialize order, reservation and waiter changes that share a table's state.
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select t from restaurant_tables t where t.id = :id")
     Optional<RestaurantTable> findByIdForUpdate(@Param("id") Long id);
