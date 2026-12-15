@@ -3,6 +3,7 @@ package ro.upt.ssd.restaurant.exceptions;
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
 import org.springframework.validation.ObjectError;
@@ -34,6 +35,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ConflictException.class)
     public ResponseEntity<?> handleConflictException(ConflictException conflictException) {
         ErrorDetail error = new ErrorDetail(conflictException.getMessage());
+        return new ResponseEntity<>(error, CONFLICT);
+    }
+
+    // Two people changed the same row at once (e.g. two waiters claiming one table); the second one loses
+    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+    public ResponseEntity<?> handleOptimisticLockingFailure(ObjectOptimisticLockingFailureException exception) {
+        ErrorDetail error = new ErrorDetail("Someone else just changed this. Refresh and try again.");
         return new ResponseEntity<>(error, CONFLICT);
     }
 
