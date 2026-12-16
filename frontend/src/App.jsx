@@ -10,6 +10,8 @@ import FloorPlanPage from "./pages/FloorPlanPage.jsx";
 import ReservationsPage from "./pages/ReservationsPage.jsx";
 import StaffReservationsPage from "./pages/StaffReservationsPage.jsx";
 import TableOrderPage from "./pages/TableOrderPage.jsx";
+import ManagerPage from "./pages/ManagerPage.jsx";
+import EarningsTipsReportPage from './pages/EarningsTipsReportPage.jsx'
 
 try {
   globalThis.sessionStorage?.removeItem('restaurant.localSettlements')
@@ -27,6 +29,8 @@ function App() {
         </Route>
 
         <Route element={<ProtectedRoute roles={['MANAGER']} />}>
+          <Route path="/manager" element={<ManagerPage />} />
+          <Route path="/manager/reports/earnings-tips" element={<EarningsTipsReportPage />} />
           <Route path="/manager/staff" element={<StaffPage />} />
           <Route path="/manager/menu" element={<MenuManagementPage />} />
           <Route path="/manager/tables" element={<TablesManagementPage />} />

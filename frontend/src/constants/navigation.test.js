@@ -22,5 +22,12 @@ test('includes manager destinations alongside floor operations', () => {
         '/manager/menu',
         '/manager/tables',
         '/manager/staff',
+        '/manager',
     ])
+})
+
+test('labels the manager dashboard distinctly from the report destination', () => {
+    const managerLinks = getNavigationLinks({ role: 'MANAGER' })
+    assert.equal(managerLinks.find(({ to }) => to === '/manager')?.label, 'Manager dashboard')
+    assert.equal(managerLinks.some(({ to }) => to === '/manager/reports/earnings-tips'), false)
 })

@@ -11,6 +11,7 @@ export function getNavigationLinks(profile) {
             { label: 'Edit menu', to: '/manager/menu' },
             { label: 'Tables', to: '/manager/tables' },
             { label: 'Staff', to: '/manager/staff' },
+            { label: 'Manager dashboard', to: '/manager' },
         )
     } else if (profile && profile.role === 'WAITER') {
         links.push(
