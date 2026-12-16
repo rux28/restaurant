@@ -3,13 +3,14 @@ import ProtectedRoute from './components/ProtectedRoute'
 import LoginPage from './pages/LoginPage'
 import HomePage from './pages/HomePage'
 import StaffPage from "./pages/StaffPage.jsx";
-import MenuManagementPage from "./pages/MenuManagementPage.jsx";
 import MenuPage from "./pages/MenuPage.jsx";
 import TablesManagementPage from "./pages/TablesManagementPage.jsx";
 import FloorPlanPage from "./pages/FloorPlanPage.jsx";
 import ReservationsPage from "./pages/ReservationsPage.jsx";
 import StaffReservationsPage from "./pages/StaffReservationsPage.jsx";
 import TableOrderPage from "./pages/TableOrderPage.jsx";
+import ManagerPage from "./pages/ManagerPage.jsx";
+import EarningsTipsReportPage from './pages/EarningsTipsReportPage.jsx'
 
 try {
   globalThis.sessionStorage?.removeItem('restaurant.localSettlements')
@@ -27,8 +28,10 @@ function App() {
         </Route>
 
         <Route element={<ProtectedRoute roles={['MANAGER']} />}>
+          <Route path="/manager" element={<ManagerPage />} />
+          <Route path="/manager/reports/earnings-tips" element={<EarningsTipsReportPage />} />
           <Route path="/manager/staff" element={<StaffPage />} />
-          <Route path="/manager/menu" element={<MenuManagementPage />} />
+          <Route path="/manager/menu" element={<Navigate to="/menu" replace />} />
           <Route path="/manager/tables" element={<TablesManagementPage />} />
         </Route>
 

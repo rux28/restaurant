@@ -10,22 +10,13 @@ import {
 } from '../api/menu'
 import AppNavbar from '../components/AppNavbar'
 import { CATEGORY_LABELS, DIETARY_TAG_LABELS, DIETARY_TAGS, formatPrice, MENU_CATEGORIES } from '../constants/menu'
-
-const EMPTY_FORM = {
-    name: '',
-    description: '',
-    price: '',
-    category: 'MAIN',
-    dietaryTags: [],
-    imageUrl: '',
-    available: true,
-}
+import { isMenuFormDirty, EMPTY_MENU_FORM } from '../utils/menuEditing'
 
 /*
  * Menu management (manager). Items marked unavailable stay here but are hidden from clients
  * and can't be ordered. Deleting archives the item on the backend, so past orders keep it.
  */
-export default function MenuManagementPage() {
+export default function MenuManagementPage({ embedded = false, onEditorStateChange }) {
     const [items, setItems] = useState([])
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState(null)
@@ -34,12 +25,19 @@ export default function MenuManagementPage() {
     const [search, setSearch] = useState('')
     const [categoryFilter, setCategoryFilter] = useState('ALL')
 
-    const [form, setForm] = useState(EMPTY_FORM)
+    const [form, setForm] = useState(EMPTY_MENU_FORM)
     const [editingId, setEditingId] = useState(null) // null = adding a new item
     const [formErrors, setFormErrors] = useState({})
     const [saving, setSaving] = useState(false)
 
     const [toDelete, setToDelete] = useState(null)
+
+    const hasUnsavedChanges = isMenuFormDirty(form, editingId, items)
+    const isBusy = saving || busyId !== null
+
+    useEffect(() => {
+        onEditorStateChange?.({ isDirty: hasUnsavedChanges, isBusy })
+    }, [hasUnsavedChanges, isBusy, onEditorStateChange])
 
     useEffect(() => {
         let ignore = false
@@ -58,7 +56,7 @@ export default function MenuManagementPage() {
     }
 
     const resetForm = () => {
-        setForm(EMPTY_FORM)
+        setForm(EMPTY_MENU_FORM)
         setEditingId(null)
         setFormErrors({})
     }
@@ -179,13 +177,19 @@ export default function MenuManagementPage() {
             .filter(([, categoryItems]) => categoryItems.length > 0)
     }, [items, search, categoryFilter])
 
+    const ContentContainer = embedded ? 'div' : Container
+
     return (
         <>
-            <AppNavbar />
+            {!embedded && <AppNavbar />}
 
-            <Container className="py-4">
-                <h1 className="h3 mb-1">Menu</h1>
-                <p className="text-muted mb-4">Add dishes, change prices and mark items as unavailable.</p>
+            <ContentContainer className={embedded ? '' : 'py-4'}>
+                {!embedded && (
+                    <>
+                        <h1 className="h3 mb-1">Menu</h1>
+                        <p className="text-muted mb-4">Add dishes, change prices and mark items as unavailable.</p>
+                    </>
+                )}
 
                 {error && (
                     <Alert variant="danger" dismissible onClose={() => setError(null)}>
@@ -433,7 +437,7 @@ export default function MenuManagementPage() {
                         )}
                     </Card.Body>
                 </Card>
-            </Container>
+            </ContentContainer>
 
             <Modal show={Boolean(toDelete)} onHide={() => setToDelete(null)} centered>
                 <Modal.Header closeButton>
