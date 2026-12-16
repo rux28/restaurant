@@ -4,6 +4,7 @@ import { Alert, Button, Card, Col, Container, Form, InputGroup, Row, Spinner, Ta
 import { apiErrorMessage } from '../api/client'
 import { getEarningsTipsReport } from '../api/reports'
 import AppNavbar from '../components/AppNavbar'
+import './EarningsTipsReportPage.css'
 import {
     calculateAverageBillCents,
     calculatePercentage,
@@ -64,20 +65,20 @@ function ReceivedBreakdown({ salesCents, tipsCents, totalReceivedCents }) {
                 role="img"
                 aria-label={`Total received: sales ${formatCents(salesCents)} (${salesPercentage}%), tips ${formatCents(tipsCents)} (${tipsPercentage}%).`}
             >
-                <div className="progress-bar bg-primary" style={{ width: `${salesPercentage}%` }} />
-                <div className="progress-bar bg-warning" style={{ width: `${tipsPercentage}%` }} />
+                <div className="progress-bar received-breakdown-sales" style={{ width: `${salesPercentage}%` }} />
+                <div className="progress-bar received-breakdown-tips" style={{ width: `${tipsPercentage}%` }} />
             </div>
             <Row className="g-3">
                 <Col sm={6}>
                     <div className="d-flex align-items-center gap-2 mb-1">
-                        <span className="badge bg-primary">Sales</span>
+                        <span className="badge received-breakdown-sales-badge">Sales</span>
                         <span className="fw-semibold">{formatCents(salesCents)}</span>
                     </div>
                     <small className="text-muted">{salesPercentage}% of total received</small>
                 </Col>
                 <Col sm={6}>
                     <div className="d-flex align-items-center gap-2 mb-1">
-                        <span className="badge bg-warning text-dark">Tips</span>
+                        <span className="badge received-breakdown-tips-badge">Tips</span>
                         <span className="fw-semibold">{formatCents(tipsCents)}</span>
                     </div>
                     <small className="text-muted">{tipsPercentage}% of total received</small>
@@ -188,17 +189,24 @@ export default function EarningsTipsReportPage() {
 
     return (
         <>
-            <AppNavbar />
-            <Container className="py-4">
-                <div className="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-4">
+            <div className="report-no-print"><AppNavbar /></div>
+            <Container as="main" className="earnings-report-container py-4">
+                <div className="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-4 report-page-header">
                     <div>
                         <h1 className="h3 mb-1">Earnings &amp; tips report</h1>
                         <p className="text-muted mb-0">Settlement totals and recorded payment breakdowns.</p>
                     </div>
-                    <Button as={Link} to="/manager" variant="outline-secondary">Back to manager dashboard</Button>
+                    <div className="d-flex flex-wrap gap-2 report-no-print">
+                        {report && !loading && (
+                            <Button type="button" variant="primary" onClick={() => window.print()}>
+                                Print / Save as PDF
+                            </Button>
+                        )}
+                        <Button as={Link} to="/manager" variant="outline-secondary">Back to manager dashboard</Button>
+                    </div>
                 </div>
 
-                <Card className="mb-4">
+                <Card className="mb-4 report-controls">
                     <Card.Body>
                         <Card.Title className="h5">Choose report dates</Card.Title>
                         <p className="text-muted">
@@ -253,13 +261,21 @@ export default function EarningsTipsReportPage() {
                         <span>Generating report…</span>
                     </div>
                 ) : report ? (
-                    <>
-                        <h2 className="h5 mb-3">
-                            {formatReportDate(report.startDate)} through {formatReportDate(report.endDate)}
-                        </h2>
-                        <Row className="g-3 mb-4">
+                    <section className="earnings-report-paper" aria-labelledby="earnings-report-title">
+                        <header className="earnings-report-paper-header">
+                            <div>
+                                <p className="report-preview-label text-uppercase small fw-semibold text-muted mb-1">
+                                    Report preview
+                                </p>
+                                <h2 id="earnings-report-title" className="h3 mb-1">Earnings &amp; tips report</h2>
+                            </div>
+                            <p className="earnings-report-period mb-0">
+                                {formatReportDate(report.startDate)} through {formatReportDate(report.endDate)}
+                            </p>
+                        </header>
+                        <Row className="g-3 mb-4 report-summary-grid">
                             <Col md={6} lg={4}>
-                                <Card className="h-100">
+                                <Card className="h-100 report-card report-summary-card">
                                     <Card.Body>
                                         <Card.Subtitle className="text-muted mb-2">Total sales</Card.Subtitle>
                                         <Card.Title className="mb-0">{formatCents(report.totalSalesCents)}</Card.Title>
@@ -267,7 +283,7 @@ export default function EarningsTipsReportPage() {
                                 </Card>
                             </Col>
                             <Col md={6} lg={4}>
-                                <Card className="h-100">
+                                <Card className="h-100 report-card report-summary-card">
                                     <Card.Body>
                                         <Card.Subtitle className="text-muted mb-2">Total tips</Card.Subtitle>
                                         <Card.Title className="mb-0">{formatCents(report.totalTipsCents)}</Card.Title>
@@ -275,7 +291,7 @@ export default function EarningsTipsReportPage() {
                                 </Card>
                             </Col>
                             <Col md={6} lg={4}>
-                                <Card className="h-100">
+                                <Card className="h-100 report-card report-summary-card">
                                     <Card.Body>
                                         <Card.Subtitle className="text-muted mb-2">Total received</Card.Subtitle>
                                         <Card.Title className="mb-0">{formatCents(totalReceivedCents)}</Card.Title>
@@ -283,7 +299,7 @@ export default function EarningsTipsReportPage() {
                                 </Card>
                             </Col>
                             <Col md={6} lg={4}>
-                                <Card className="h-100">
+                                <Card className="h-100 report-card report-summary-card">
                                     <Card.Body>
                                         <Card.Subtitle className="text-muted mb-2">Settled orders</Card.Subtitle>
                                         <Card.Title className="mb-1">{report.settlementCount}</Card.Title>
@@ -292,7 +308,7 @@ export default function EarningsTipsReportPage() {
                                 </Card>
                             </Col>
                             <Col md={6} lg={4}>
-                                <Card className="h-100">
+                                <Card className="h-100 report-card report-summary-card">
                                     <Card.Body>
                                         <Card.Subtitle className="text-muted mb-2">Average bill per settled order</Card.Subtitle>
                                         <Card.Title className="mb-1">
@@ -303,7 +319,7 @@ export default function EarningsTipsReportPage() {
                                 </Card>
                             </Col>
                             <Col md={6} lg={4}>
-                                <Card className="h-100">
+                                <Card className="h-100 report-card report-summary-card">
                                     <Card.Body>
                                         <Card.Subtitle className="text-muted mb-2">Tip rate</Card.Subtitle>
                                         <Card.Title className="mb-1">
@@ -318,12 +334,14 @@ export default function EarningsTipsReportPage() {
                         </Row>
 
                         {report.staff.length === 0 ? (
-                            <Alert variant="info">No settlements were recorded for the selected date range.</Alert>
+                            <Alert variant="info" className="report-empty-state">
+                                No settlements were recorded for the selected date range.
+                            </Alert>
                         ) : (
                             <>
-                                <Row className="g-3 mb-4">
+                                <Row className="g-3 mb-4 report-charts-grid">
                                     <Col lg={6}>
-                                        <Card className="h-100">
+                                        <Card className="h-100 report-card report-chart-card">
                                             <Card.Body>
                                                 <Card.Title className="h5">Sales contribution by staff</Card.Title>
                                                 <p className="text-muted">Share of total settled bill sales.</p>
@@ -339,7 +357,7 @@ export default function EarningsTipsReportPage() {
                                         </Card>
                                     </Col>
                                     <Col lg={6}>
-                                        <Card className="h-100">
+                                        <Card className="h-100 report-card report-chart-card">
                                             <Card.Body>
                                                 <Card.Title className="h5">Payment-method share</Card.Title>
                                                 <p className="text-muted">
@@ -360,7 +378,7 @@ export default function EarningsTipsReportPage() {
                                         </Card>
                                     </Col>
                                     <Col lg={6}>
-                                        <Card className="h-100">
+                                        <Card className="h-100 report-card report-chart-card">
                                             <Card.Body>
                                                 <Card.Title className="h5">Sales and tips within total received</Card.Title>
                                                 <p className="text-muted">
@@ -376,10 +394,10 @@ export default function EarningsTipsReportPage() {
                                     </Col>
                                 </Row>
 
-                                <Card>
+                                <Card className="report-card report-staff-table-card">
                                     <Card.Body>
                                         <Card.Title className="h5">Sales and tips by settling staff member</Card.Title>
-                                        <Table responsive hover className="align-middle mb-0">
+                                        <Table responsive hover className="align-middle mb-0 report-staff-table">
                                             <thead>
                                                 <tr>
                                                     <th scope="col">Staff member</th>
@@ -401,9 +419,11 @@ export default function EarningsTipsReportPage() {
                                 </Card>
                             </>
                         )}
-                    </>
+                    </section>
                 ) : (
-                    <p className="text-muted">Choose a date range and generate a report to view settlement totals.</p>
+                    <p className="text-muted report-no-print">
+                        Choose a date range and generate a report to view settlement totals.
+                    </p>
                 )}
             </Container>
         </>
