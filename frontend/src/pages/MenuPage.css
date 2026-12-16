@@ -1,0 +1,80 @@
+.menu-mode-panel {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem;
+    width: min(100%, 28rem);
+    padding: 1rem 1.25rem;
+    border: 2px solid var(--rest-gold-dark);
+    border-radius: 0.875rem;
+    background: var(--rest-gold-pale);
+    box-shadow: 0 0.25rem 0.75rem rgba(43, 38, 34, 0.1);
+    transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.menu-mode-panel.is-editing {
+    border-color: var(--rest-espresso);
+    background: #fff;
+    box-shadow: 0 0.25rem 0.9rem rgba(230, 173, 0, 0.22);
+}
+
+.menu-mode-copy {
+    min-width: 0;
+}
+
+.menu-mode-eyebrow {
+    display: block;
+    margin-bottom: 0.2rem;
+    color: var(--bs-link-color);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.menu-mode-title {
+    margin: 0 0 0.25rem;
+    font-size: 1.15rem;
+    font-weight: 700;
+}
+
+.menu-mode-description {
+    margin: 0;
+    color: var(--bs-secondary-color);
+    font-size: 0.875rem;
+}
+
+.menu-mode-switch.form-switch {
+    flex: 0 0 auto;
+    min-height: 1.75rem;
+    padding-left: 3.75rem;
+    white-space: nowrap;
+}
+
+.menu-mode-switch .form-check-input {
+    width: 3.25rem;
+    height: 1.75rem;
+    margin-top: 0;
+    margin-left: -3.75rem;
+    cursor: pointer;
+}
+
+.menu-mode-switch .form-check-label {
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+@media (max-width: 575.98px) {
+    .menu-mode-panel {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 0.875rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .menu-mode-panel {
+        transition: none;
+    }
+}

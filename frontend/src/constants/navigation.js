@@ -8,7 +8,6 @@ export function getNavigationLinks(profile) {
         links.push(
             { label: 'Floor plan', to: '/waiter/tables' },
             { label: 'Bookings', to: '/waiter/reservations' },
-            { label: 'Edit menu', to: '/manager/menu' },
             { label: 'Tables', to: '/manager/tables' },
             { label: 'Staff', to: '/manager/staff' },
             { label: 'Manager dashboard', to: '/manager' },

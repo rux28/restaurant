@@ -41,8 +41,8 @@ export default function ManagerPage() {
                                 <Card.Title>Restaurant setup</Card.Title>
                                 <Card.Text className="text-muted">Manage the menu and dining room tables.</Card.Text>
                                 <div className="d-flex gap-2 mt-auto">
-                                    <Button as={Link} to="/manager/menu" variant="outline-primary">
-                                        Menu
+                                    <Button as={Link} to="/menu" variant="outline-primary">
+                                        Open menu
                                     </Button>
                                     <Button as={Link} to="/manager/tables" variant="outline-primary">
                                         Tables

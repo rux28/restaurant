@@ -197,11 +197,6 @@ export default function EarningsTipsReportPage() {
                         <p className="text-muted mb-0">Settlement totals and recorded payment breakdowns.</p>
                     </div>
                     <div className="d-flex flex-wrap gap-2 report-no-print">
-                        {report && !loading && (
-                            <Button type="button" variant="primary" onClick={() => window.print()}>
-                                Print / Save as PDF
-                            </Button>
-                        )}
                         <Button as={Link} to="/manager" variant="outline-secondary">Back to manager dashboard</Button>
                     </div>
                 </div>
@@ -244,10 +239,18 @@ export default function EarningsTipsReportPage() {
                                         invalid={Boolean(dateError)}
                                     />
                                 </Col>
-                                <Col md={4} className="d-grid">
+                                <Col md={4} className="d-grid gap-2">
                                     <Button type="submit" disabled={loading}>
                                         {loading && <Spinner size="sm" animation="border" className="me-2" />}
                                         Generate report
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        variant="primary"
+                                        disabled={!report || loading}
+                                        onClick={() => window.print()}
+                                    >
+                                        Print / Save as PDF
                                     </Button>
                                 </Col>
                             </Row>
